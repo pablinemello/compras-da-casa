@@ -1,0 +1,10 @@
+# Projeto Cloudflare Pages "compras-da-casa": serve o site (dist/) e a API
+# (functions/) no mesmo endereço, com o banco D1 ligado direto — sem serviço à parte.
+name = "compras-da-casa"
+compatibility_date = "2024-11-01"
+pages_build_output_dir = "dist"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "casa-compras-db"
+database_id = "21c7a417-257a-4313-a6c8-3a66b2f0954b"

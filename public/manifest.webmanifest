@@ -1,0 +1,15 @@
+{
+  "name": "Compras da Casa",
+  "short_name": "Compras",
+  "description": "Lista de compras compartilhada da casa, com lembretes e comparação de preços.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#fafafa",
+  "theme_color": "#059669",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}

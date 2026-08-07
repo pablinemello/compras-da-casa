@@ -1,0 +1,18 @@
+# dependências
+node_modules
+
+# build
+dist
+*.local
+
+# estado local do wrangler (banco D1 de teste, bundles temporários)
+.wrangler
+
+# logs
+*.log
+npm-debug.log*
+
+# editor / OS
+.DS_Store
+.vscode/*
+.idea

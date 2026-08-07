@@ -1,0 +1,69 @@
+-- Schema do app "Compras da Casa" (banco D1 casa-compras-db).
+-- Já aplicado no banco de produção; fica versionado aqui para recriar o banco do zero:
+--   npx wrangler d1 execute casa-compras-db --remote --file=worker-compras/schema.sql
+-- Todas as datas são epoch em milissegundos (INTEGER) para não haver dúvida de fuso.
+
+CREATE TABLE IF NOT EXISTS houses (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  code TEXT NOT NULL UNIQUE,
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS members (
+  id TEXT PRIMARY KEY,
+  house_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  token TEXT NOT NULL UNIQUE,
+  created_at INTEGER NOT NULL,
+  last_seen_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_members_house ON members(house_id);
+
+CREATE TABLE IF NOT EXISTS items (
+  id TEXT PRIMARY KEY,
+  house_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  qty REAL NOT NULL DEFAULT 1,
+  unit TEXT NOT NULL DEFAULT 'un',
+  category TEXT,
+  note TEXT,
+  done INTEGER NOT NULL DEFAULT 0,
+  done_at INTEGER,
+  done_by TEXT,
+  created_by TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_items_house ON items(house_id, done);
+
+CREATE TABLE IF NOT EXISTS reminders (
+  id TEXT PRIMARY KEY,
+  house_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  note TEXT,
+  due_at INTEGER NOT NULL,
+  repeat_kind TEXT NOT NULL DEFAULT 'none',   -- none | dias | semanas | meses
+  repeat_every INTEGER NOT NULL DEFAULT 1,
+  active INTEGER NOT NULL DEFAULT 1,
+  add_to_list INTEGER NOT NULL DEFAULT 0,     -- ao concluir, joga o item na lista
+  created_by TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_reminders_house ON reminders(house_id, active, due_at);
+
+CREATE TABLE IF NOT EXISTS prices (
+  id TEXT PRIMARY KEY,
+  house_id TEXT NOT NULL,
+  product TEXT NOT NULL,
+  product_key TEXT NOT NULL,                  -- nome normalizado (sem acento/caixa)
+  store TEXT NOT NULL,
+  store_key TEXT NOT NULL,
+  price REAL NOT NULL,
+  qty REAL NOT NULL DEFAULT 1,
+  unit TEXT NOT NULL DEFAULT 'un',
+  created_by TEXT,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_prices_house ON prices(house_id, product_key, created_at);

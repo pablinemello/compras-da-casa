@@ -1,0 +1,491 @@
+/* API do Compras da Casa. Roda como Cloudflare Pages Function no MESMO endereço do
+   site (/api/...), então não há serviço separado nem CORS no meio.
+
+   Autenticação: cada pessoa que entra na casa ganha um token opaco guardado no
+   navegador dela e enviado em "Authorization: Bearer <token>". O token resolve o
+   membro e, por consequência, a casa — nenhuma rota aceita house_id vindo do cliente,
+   então ninguém alcança a casa de outra pessoa sem o token.
+
+   Datas: sempre epoch em milissegundos (INTEGER), para não haver dúvida de fuso. */
+
+const JSON_HEADERS = { 'Content-Type': 'application/json; charset=utf-8' };
+
+// Tetos por casa — evitam que um erro de loop no cliente encha o banco.
+const LIMITS = { members: 30, items: 400, reminders: 100, prices: 4000 };
+
+// Alfabeto sem caracteres ambíguos (0/O, 1/I) — o código é ditado por voz/WhatsApp.
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), { status, headers: JSON_HEADERS });
+}
+
+function fail(status, message) {
+  return json({ error: message }, status);
+}
+
+function id() {
+  return crypto.randomUUID();
+}
+
+function token() {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function houseCode() {
+  const bytes = new Uint8Array(6);
+  crypto.getRandomValues(bytes);
+  return [...bytes].map((b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
+}
+
+// "Leite Ninho 400g " e "leite ninho 400G" viram a mesma chave — é o que permite
+// comparar o preço do mesmo produto entre mercados sem obrigar cadastro prévio.
+function normalizeKey(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function text(value, max) {
+  const s = String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
+  return s.slice(0, max);
+}
+
+function optionalText(value, max) {
+  const s = text(value, max);
+  return s === '' ? null : s;
+}
+
+function positiveNumber(value, fallback, max) {
+  const n = typeof value === 'number' ? value : parseFloat(String(value).replace(',', '.'));
+  if (!isFinite(n) || n <= 0) return fallback;
+  return Math.min(n, max);
+}
+
+function timestamp(value) {
+  const n = typeof value === 'number' ? value : parseInt(String(value), 10);
+  if (!isFinite(n) || n <= 0) return null;
+  return n;
+}
+
+/* Próxima ocorrência de um lembrete recorrente: avança a partir do vencimento até
+   passar de "now", para que concluir com atraso não gere uma fila de disparos
+   atrasados. A conta é em UTC — o Brasil não tem mais horário de verão, então o
+   horário local do lembrete se mantém. */
+function nextDueAt(dueAt, kind, every, now) {
+  const step = Math.max(1, Math.min(365, every || 1));
+  let next = dueAt;
+  let guard = 0;
+  while (next <= now && guard < 500) {
+    const d = new Date(next);
+    if (kind === 'dias') d.setUTCDate(d.getUTCDate() + step);
+    else if (kind === 'semanas') d.setUTCDate(d.getUTCDate() + step * 7);
+    else if (kind === 'meses') d.setUTCMonth(d.getUTCMonth() + step);
+    else return null;
+    next = d.getTime();
+    guard += 1;
+  }
+  return next > now ? next : null;
+}
+
+async function countRows(db, table, houseId) {
+  const row = await db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE house_id = ?`).bind(houseId).first();
+  return row ? row.n : 0;
+}
+
+// Resolve o membro pelo Bearer token. Retorna null quando não há token válido.
+async function authenticate(request, db) {
+  const header = request.headers.get('Authorization') || '';
+  const match = header.match(/^Bearer\s+([a-f0-9]{64})$/i);
+  if (!match) return null;
+  const member = await db
+    .prepare('SELECT m.*, h.name AS house_name, h.code AS house_code FROM members m JOIN houses h ON h.id = m.house_id WHERE m.token = ?')
+    .bind(match[1])
+    .first();
+  return member || null;
+}
+
+async function readBody(request) {
+  try {
+    const body = await request.json();
+    return body && typeof body === 'object' ? body : {};
+  } catch {
+    return {};
+  }
+}
+
+/* ---------------------------------------------------------------- casa / membros */
+
+async function createHouse(body, db) {
+  const houseName = text(body.house_name, 60) || 'Minha casa';
+  const memberName = text(body.member_name, 40);
+  if (!memberName) return fail(400, 'Informe o seu nome.');
+
+  const now = Date.now();
+  const houseId = id();
+
+  // Colisão de código é improvável (32^6), mas a coluna é UNIQUE: tentamos algumas vezes.
+  let code = null;
+  for (let attempt = 0; attempt < 5 && !code; attempt += 1) {
+    const candidate = houseCode();
+    try {
+      await db.prepare('INSERT INTO houses (id, name, code, created_at) VALUES (?, ?, ?, ?)')
+        .bind(houseId, houseName, candidate, now).run();
+      code = candidate;
+    } catch (err) {
+      if (!String(err).includes('UNIQUE')) throw err;
+    }
+  }
+  if (!code) return fail(500, 'Não consegui gerar o código da casa. Tente de novo.');
+
+  const memberToken = token();
+  const memberId = id();
+  await db.prepare('INSERT INTO members (id, house_id, name, token, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .bind(memberId, houseId, memberName, memberToken, now, now).run();
+
+  return json({
+    house: { id: houseId, name: houseName, code },
+    member: { id: memberId, name: memberName, token: memberToken },
+  }, 201);
+}
+
+async function joinHouse(body, db) {
+  const code = text(body.code, 12).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const memberName = text(body.member_name, 40);
+  if (!code) return fail(400, 'Informe o código da casa.');
+  if (!memberName) return fail(400, 'Informe o seu nome.');
+
+  const house = await db.prepare('SELECT * FROM houses WHERE code = ?').bind(code).first();
+  if (!house) return fail(404, 'Código não encontrado. Confira com quem te convidou.');
+
+  if (await countRows(db, 'members', house.id) >= LIMITS.members) {
+    return fail(400, 'Esta casa já atingiu o limite de pessoas.');
+  }
+
+  const now = Date.now();
+  const memberToken = token();
+  const memberId = id();
+  await db.prepare('INSERT INTO members (id, house_id, name, token, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .bind(memberId, house.id, memberName, memberToken, now, now).run();
+
+  return json({
+    house: { id: house.id, name: house.name, code: house.code },
+    member: { id: memberId, name: memberName, token: memberToken },
+  }, 201);
+}
+
+/* Estado completo da casa numa chamada só: o app faz polling deste endpoint, então
+   quem está no mercado vê o que a outra pessoa marcou em poucos segundos. */
+async function houseState(member, db) {
+  const houseId = member.house_id;
+  const [members, items, reminders, prices] = await Promise.all([
+    db.prepare('SELECT id, name, created_at, last_seen_at FROM members WHERE house_id = ? ORDER BY created_at').bind(houseId).all(),
+    db.prepare('SELECT * FROM items WHERE house_id = ? ORDER BY done, created_at DESC').bind(houseId).all(),
+    db.prepare('SELECT * FROM reminders WHERE house_id = ? ORDER BY active DESC, due_at').bind(houseId).all(),
+    db.prepare('SELECT * FROM prices WHERE house_id = ? ORDER BY created_at DESC LIMIT 1000').bind(houseId).all(),
+  ]);
+
+  return json({
+    house: { id: houseId, name: member.house_name, code: member.house_code },
+    me: { id: member.id, name: member.name },
+    members: members.results || [],
+    items: items.results || [],
+    reminders: reminders.results || [],
+    prices: prices.results || [],
+  });
+}
+
+/* ------------------------------------------------------------------------ itens */
+
+async function createItem(body, member, db) {
+  const name = text(body.name, 80);
+  if (!name) return fail(400, 'Informe o nome do item.');
+  if (await countRows(db, 'items', member.house_id) >= LIMITS.items) {
+    return fail(400, 'A lista está cheia. Apague itens já comprados antes de adicionar mais.');
+  }
+
+  const now = Date.now();
+  const item = {
+    id: id(),
+    qty: positiveNumber(body.qty, 1, 9999),
+    unit: text(body.unit, 10) || 'un',
+    category: optionalText(body.category, 30),
+    note: optionalText(body.note, 140),
+  };
+
+  await db.prepare(
+    `INSERT INTO items (id, house_id, name, qty, unit, category, note, done, done_at, done_by, created_by, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 0, NULL, NULL, ?, ?, ?)`
+  ).bind(item.id, member.house_id, name, item.qty, item.unit, item.category, item.note, member.name, now, now).run();
+
+  const criado = await db.prepare('SELECT * FROM items WHERE id = ?').bind(item.id).first();
+  return json({ item: criado }, 201);
+}
+
+async function updateItem(itemId, body, member, db) {
+  const current = await db.prepare('SELECT * FROM items WHERE id = ? AND house_id = ?').bind(itemId, member.house_id).first();
+  if (!current) return fail(404, 'Item não encontrado.');
+
+  const now = Date.now();
+  const name = body.name === undefined ? current.name : text(body.name, 80) || current.name;
+  const qty = body.qty === undefined ? current.qty : positiveNumber(body.qty, current.qty, 9999);
+  const unit = body.unit === undefined ? current.unit : text(body.unit, 10) || current.unit;
+  const category = body.category === undefined ? current.category : optionalText(body.category, 30);
+  const note = body.note === undefined ? current.note : optionalText(body.note, 140);
+
+  let done = current.done;
+  let doneAt = current.done_at;
+  let doneBy = current.done_by;
+  if (body.done !== undefined) {
+    done = body.done ? 1 : 0;
+    doneAt = done ? now : null;
+    doneBy = done ? member.name : null;
+  }
+
+  await db.prepare(
+    `UPDATE items SET name = ?, qty = ?, unit = ?, category = ?, note = ?, done = ?, done_at = ?, done_by = ?, updated_at = ?
+     WHERE id = ? AND house_id = ?`
+  ).bind(name, qty, unit, category, note, done, doneAt, doneBy, now, itemId, member.house_id).run();
+
+  // Marcar como comprado junto com preço/mercado alimenta a comparação sem exigir um
+  // segundo cadastro: é o momento em que a pessoa está com a nota na mão.
+  let price = null;
+  const priceValue = body.price === undefined || body.price === null || body.price === ''
+    ? null
+    : positiveNumber(body.price, 0, 999999);
+  const storeName = text(body.store, 40);
+  if (done && priceValue && storeName) {
+    price = await insertPrice({ product: name, store: storeName, price: priceValue, qty, unit }, member, db);
+  }
+
+  const item = await db.prepare('SELECT * FROM items WHERE id = ?').bind(itemId).first();
+  return json({ item, price });
+}
+
+async function deleteItem(itemId, member, db) {
+  await db.prepare('DELETE FROM items WHERE id = ? AND house_id = ?').bind(itemId, member.house_id).run();
+  return json({ ok: true });
+}
+
+async function clearDoneItems(member, db) {
+  const result = await db.prepare('DELETE FROM items WHERE house_id = ? AND done = 1').bind(member.house_id).run();
+  return json({ ok: true, removed: result.meta ? result.meta.changes : 0 });
+}
+
+/* -------------------------------------------------------------------- lembretes */
+
+function reminderFromBody(body, current, member) {
+  const kindRaw = body.repeat_kind === undefined && current ? current.repeat_kind : text(body.repeat_kind, 10);
+  return {
+    title: body.title === undefined && current ? current.title : text(body.title, 80),
+    note: body.note === undefined && current ? current.note : optionalText(body.note, 140),
+    due_at: body.due_at === undefined && current ? current.due_at : timestamp(body.due_at),
+    repeat_kind: ['none', 'dias', 'semanas', 'meses'].includes(kindRaw) ? kindRaw : 'none',
+    repeat_every: Math.round(positiveNumber(
+      body.repeat_every === undefined && current ? current.repeat_every : body.repeat_every, 1, 365
+    )),
+    add_to_list: body.add_to_list === undefined && current ? current.add_to_list : (body.add_to_list ? 1 : 0),
+    active: body.active === undefined && current ? current.active : (body.active === undefined ? 1 : (body.active ? 1 : 0)),
+    created_by: current ? current.created_by : member.name,
+    updated_at: Date.now(),
+  };
+}
+
+async function createReminder(body, member, db) {
+  const data = reminderFromBody(body, null, member);
+  if (!data.title) return fail(400, 'Informe o que você quer ser lembrado.');
+  if (!data.due_at) return fail(400, 'Informe a data e a hora do lembrete.');
+  if (await countRows(db, 'reminders', member.house_id) >= LIMITS.reminders) {
+    return fail(400, 'Você já tem lembretes demais. Apague algum antes de criar outro.');
+  }
+
+  const now = Date.now();
+  const reminderId = id();
+  await db.prepare(
+    `INSERT INTO reminders (id, house_id, title, note, due_at, repeat_kind, repeat_every, active, add_to_list, created_by, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`
+  ).bind(
+    reminderId, member.house_id, data.title, data.note, data.due_at,
+    data.repeat_kind, data.repeat_every, data.add_to_list, data.created_by, now, now
+  ).run();
+
+  const reminder = await db.prepare('SELECT * FROM reminders WHERE id = ?').bind(reminderId).first();
+  return json({ reminder }, 201);
+}
+
+async function updateReminder(reminderId, body, member, db) {
+  const current = await db.prepare('SELECT * FROM reminders WHERE id = ? AND house_id = ?').bind(reminderId, member.house_id).first();
+  if (!current) return fail(404, 'Lembrete não encontrado.');
+
+  const data = reminderFromBody(body, current, member);
+  if (!data.title) return fail(400, 'Informe o que você quer ser lembrado.');
+  if (!data.due_at) return fail(400, 'Informe a data e a hora do lembrete.');
+
+  await db.prepare(
+    `UPDATE reminders SET title = ?, note = ?, due_at = ?, repeat_kind = ?, repeat_every = ?, active = ?, add_to_list = ?, updated_at = ?
+     WHERE id = ? AND house_id = ?`
+  ).bind(
+    data.title, data.note, data.due_at, data.repeat_kind, data.repeat_every,
+    data.active, data.add_to_list, data.updated_at, reminderId, member.house_id
+  ).run();
+
+  const reminder = await db.prepare('SELECT * FROM reminders WHERE id = ?').bind(reminderId).first();
+  return json({ reminder });
+}
+
+async function snoozeReminder(reminderId, body, member, db) {
+  const current = await db.prepare('SELECT id FROM reminders WHERE id = ? AND house_id = ?').bind(reminderId, member.house_id).first();
+  if (!current) return fail(404, 'Lembrete não encontrado.');
+
+  const minutes = Math.round(positiveNumber(body.minutes, 60, 60 * 24 * 30));
+  await db.prepare('UPDATE reminders SET due_at = ?, active = 1, updated_at = ? WHERE id = ?')
+    .bind(Date.now() + minutes * 60_000, Date.now(), reminderId).run();
+
+  const reminder = await db.prepare('SELECT * FROM reminders WHERE id = ?').bind(reminderId).first();
+  return json({ reminder });
+}
+
+/* Concluir: recorrente reagenda para a próxima ocorrência; avulso é desativado (fica
+   no histórico e pode ser reativado). Se o lembrete pede, o item entra na lista. */
+async function completeReminder(reminderId, member, db) {
+  const current = await db.prepare('SELECT * FROM reminders WHERE id = ? AND house_id = ?').bind(reminderId, member.house_id).first();
+  if (!current) return fail(404, 'Lembrete não encontrado.');
+
+  const now = Date.now();
+  let item = null;
+  if (current.add_to_list) {
+    const already = await db.prepare('SELECT id FROM items WHERE house_id = ? AND done = 0 AND lower(name) = lower(?)')
+      .bind(member.house_id, current.title).first();
+    if (!already && await countRows(db, 'items', member.house_id) < LIMITS.items) {
+      const itemId = id();
+      await db.prepare(
+        `INSERT INTO items (id, house_id, name, qty, unit, category, note, done, done_at, done_by, created_by, created_at, updated_at)
+         VALUES (?, ?, ?, 1, 'un', NULL, ?, 0, NULL, NULL, ?, ?, ?)`
+      ).bind(itemId, member.house_id, current.title, 'Veio de um lembrete', member.name, now, now).run();
+      item = await db.prepare('SELECT * FROM items WHERE id = ?').bind(itemId).first();
+    }
+  }
+
+  const next = nextDueAt(current.due_at, current.repeat_kind, current.repeat_every, now);
+  if (next) await db.prepare('UPDATE reminders SET due_at = ?, active = 1, updated_at = ? WHERE id = ?').bind(next, now, reminderId).run();
+  else await db.prepare('UPDATE reminders SET active = 0, updated_at = ? WHERE id = ?').bind(now, reminderId).run();
+
+  const reminder = await db.prepare('SELECT * FROM reminders WHERE id = ?').bind(reminderId).first();
+  return json({ reminder, item });
+}
+
+async function deleteReminder(reminderId, member, db) {
+  await db.prepare('DELETE FROM reminders WHERE id = ? AND house_id = ?').bind(reminderId, member.house_id).run();
+  return json({ ok: true });
+}
+
+/* ---------------------------------------------------------------------- preços */
+
+async function insertPrice(data, member, db) {
+  const priceId = id();
+  await db.prepare(
+    `INSERT INTO prices (id, house_id, product, product_key, store, store_key, price, qty, unit, created_by, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).bind(
+    priceId, member.house_id, data.product, normalizeKey(data.product),
+    data.store, normalizeKey(data.store), data.price, data.qty, data.unit, member.name, Date.now()
+  ).run();
+  return db.prepare('SELECT * FROM prices WHERE id = ?').bind(priceId).first();
+}
+
+async function createPrice(body, member, db) {
+  const product = text(body.product, 80);
+  const store = text(body.store, 40);
+  const price = positiveNumber(body.price, 0, 999999);
+  if (!product) return fail(400, 'Informe o produto.');
+  if (!store) return fail(400, 'Informe o mercado.');
+  if (!price) return fail(400, 'Informe um preço válido.');
+
+  if (await countRows(db, 'prices', member.house_id) >= LIMITS.prices) {
+    // Histórico cheio: descarta os registros mais antigos para o app continuar usável.
+    await db.prepare(
+      'DELETE FROM prices WHERE id IN (SELECT id FROM prices WHERE house_id = ? ORDER BY created_at LIMIT 200)'
+    ).bind(member.house_id).run();
+  }
+
+  const row = await insertPrice({
+    product, store, price,
+    qty: positiveNumber(body.qty, 1, 9999),
+    unit: text(body.unit, 10) || 'un',
+  }, member, db);
+
+  return json({ price: row }, 201);
+}
+
+async function deletePrice(priceId, member, db) {
+  await db.prepare('DELETE FROM prices WHERE id = ? AND house_id = ?').bind(priceId, member.house_id).run();
+  return json({ ok: true });
+}
+
+/* --------------------------------------------------------------------- roteador */
+
+export async function onRequest(context) {
+  const { request, env } = context;
+  const db = env.DB;
+  const path = new URL(request.url).pathname.replace(/\/+$/, '');
+  const parts = path.split('/').filter(Boolean); // ['api', 'itens', ':id', 'acao']
+  const resource = parts[1];
+  const resourceId = parts[2];
+  const action = parts[3];
+
+  if (!db) return fail(500, 'Banco não configurado neste ambiente.');
+  if (!resource) return json({ ok: true, service: 'compras-da-casa' });
+
+  try {
+    // Rotas abertas: criar casa e entrar com código.
+    if (request.method === 'POST' && resource === 'casas' && !resourceId) {
+      return await createHouse(await readBody(request), db);
+    }
+    if (request.method === 'POST' && resource === 'casas' && resourceId === 'entrar') {
+      return await joinHouse(await readBody(request), db);
+    }
+
+    const member = await authenticate(request, db);
+    if (!member) return fail(401, 'Sessão expirada. Entre na casa novamente.');
+    await db.prepare('UPDATE members SET last_seen_at = ? WHERE id = ?').bind(Date.now(), member.id).run();
+
+    const body = request.method === 'GET' || request.method === 'DELETE' ? {} : await readBody(request);
+
+    if (request.method === 'GET' && resource === 'estado') return await houseState(member, db);
+
+    if (resource === 'itens') {
+      if (request.method === 'POST' && resourceId === 'limpar') return await clearDoneItems(member, db);
+      if (request.method === 'POST' && !resourceId) return await createItem(body, member, db);
+      if (request.method === 'PATCH' && resourceId) return await updateItem(resourceId, body, member, db);
+      if (request.method === 'DELETE' && resourceId) return await deleteItem(resourceId, member, db);
+    }
+
+    if (resource === 'lembretes') {
+      if (request.method === 'POST' && !resourceId) return await createReminder(body, member, db);
+      if (request.method === 'POST' && resourceId && action === 'adiar') return await snoozeReminder(resourceId, body, member, db);
+      if (request.method === 'POST' && resourceId && action === 'concluir') return await completeReminder(resourceId, member, db);
+      if (request.method === 'PATCH' && resourceId) return await updateReminder(resourceId, body, member, db);
+      if (request.method === 'DELETE' && resourceId) return await deleteReminder(resourceId, member, db);
+    }
+
+    if (resource === 'precos') {
+      if (request.method === 'POST' && !resourceId) return await createPrice(body, member, db);
+      if (request.method === 'DELETE' && resourceId) return await deletePrice(resourceId, member, db);
+    }
+
+    if (request.method === 'DELETE' && resource === 'sair') {
+      await db.prepare('DELETE FROM members WHERE id = ?').bind(member.id).run();
+      return json({ ok: true });
+    }
+
+    return fail(404, 'Rota não encontrada.');
+  } catch (err) {
+    console.error('compras-da-casa', path, err && err.stack ? err.stack : err);
+    return fail(500, 'Erro no servidor. Tente de novo em instantes.');
+  }
+}

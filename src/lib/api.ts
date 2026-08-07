@@ -1,0 +1,131 @@
+// Cliente da API. A API é servida pelo próprio site (Cloudflare Pages Functions em
+// /api), então não há endereço externo, chave nem CORS: caminho relativo e pronto.
+
+import { clearSession, getToken } from './session';
+import type { House, HouseState, Item, Me, Price, Reminder } from './types';
+
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function request<T>(path: string, options: RequestInit = {}, auth = true): Promise<T> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (auth) {
+    const token = getToken();
+    if (!token) throw new ApiError(401, 'Você não está em nenhuma casa.');
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(path, { ...options, headers });
+  } catch {
+    throw new ApiError(0, 'Sem conexão. Verifique a internet e tente de novo.');
+  }
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    // O token deixou de valer (a pessoa saiu da casa em outro aparelho): limpa a
+    // sessão para o app voltar sozinho à tela de entrada.
+    if (response.status === 401) clearSession();
+    throw new ApiError(response.status, (data as { error?: string }).error || 'Não deu certo. Tente de novo.');
+  }
+  return data as T;
+}
+
+type EntryResponse = { house: House; member: Me & { token: string } };
+
+export const api = {
+  criarCasa(houseName: string, memberName: string) {
+    return request<EntryResponse>('/api/casas', {
+      method: 'POST',
+      body: JSON.stringify({ house_name: houseName, member_name: memberName }),
+    }, false);
+  },
+
+  entrarNaCasa(code: string, memberName: string) {
+    return request<EntryResponse>('/api/casas/entrar', {
+      method: 'POST',
+      body: JSON.stringify({ code, member_name: memberName }),
+    }, false);
+  },
+
+  estado() {
+    return request<HouseState>('/api/estado');
+  },
+
+  criarItem(input: { name: string; qty?: number; unit?: string; category?: string | null; note?: string | null }) {
+    return request<{ item: Item }>('/api/itens', { method: 'POST', body: JSON.stringify(input) });
+  },
+
+  atualizarItem(itemId: string, input: Partial<Pick<Item, 'name' | 'qty' | 'unit' | 'category' | 'note'>> & {
+    done?: boolean;
+    price?: number | null;
+    store?: string | null;
+  }) {
+    return request<{ item: Item; price: Price | null }>(`/api/itens/${itemId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    });
+  },
+
+  removerItem(itemId: string) {
+    return request<{ ok: true }>(`/api/itens/${itemId}`, { method: 'DELETE' });
+  },
+
+  limparComprados() {
+    return request<{ ok: true; removed: number }>('/api/itens/limpar', { method: 'POST', body: '{}' });
+  },
+
+  criarLembrete(input: {
+    title: string;
+    note?: string | null;
+    due_at: number;
+    repeat_kind?: string;
+    repeat_every?: number;
+    add_to_list?: boolean;
+  }) {
+    return request<{ reminder: Reminder }>('/api/lembretes', { method: 'POST', body: JSON.stringify(input) });
+  },
+
+  atualizarLembrete(reminderId: string, input: Record<string, unknown>) {
+    return request<{ reminder: Reminder }>(`/api/lembretes/${reminderId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    });
+  },
+
+  adiarLembrete(reminderId: string, minutes: number) {
+    return request<{ reminder: Reminder }>(`/api/lembretes/${reminderId}/adiar`, {
+      method: 'POST',
+      body: JSON.stringify({ minutes }),
+    });
+  },
+
+  concluirLembrete(reminderId: string) {
+    return request<{ reminder: Reminder; item: Item | null }>(`/api/lembretes/${reminderId}/concluir`, {
+      method: 'POST',
+      body: '{}',
+    });
+  },
+
+  removerLembrete(reminderId: string) {
+    return request<{ ok: true }>(`/api/lembretes/${reminderId}`, { method: 'DELETE' });
+  },
+
+  registrarPreco(input: { product: string; store: string; price: number; qty?: number; unit?: string }) {
+    return request<{ price: Price }>('/api/precos', { method: 'POST', body: JSON.stringify(input) });
+  },
+
+  removerPreco(priceId: string) {
+    return request<{ ok: true }>(`/api/precos/${priceId}`, { method: 'DELETE' });
+  },
+
+  sairDaCasa() {
+    return request<{ ok: true }>('/api/sair', { method: 'DELETE' });
+  },
+};
