@@ -1,7 +1,8 @@
 name: Deploy
 
-# Publica o site e a API (Pages Functions) no Cloudflare Pages a cada push na main.
+# Publica o Worker (site + API) na Cloudflare a cada push na main.
 # Precisa dos segredos CLOUDFLARE_API_TOKEN e CLOUDFLARE_ACCOUNT_ID no repositório.
+# O token precisa de "Workers Scripts: Edit" e "D1: Edit" na conta.
 
 on:
   push:
@@ -25,9 +26,13 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Publicar no Cloudflare Pages
+      - name: Publicar na Cloudflare
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # Sem esta linha a action instala o wrangler 3.90 por conta própria, no lugar
+          # da versão do projeto. A 3.x não entende o [assets] do wrangler.toml, então
+          # subiria a API sem o site.
+          wranglerVersion: '4.120.0'
           command: deploy
