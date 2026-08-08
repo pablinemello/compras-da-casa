@@ -17,7 +17,8 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          # O wrangler 4 exige Node 22 ou mais novo.
+          node-version: 22
           cache: npm
 
       - name: Instalar dependências
