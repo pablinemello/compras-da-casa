@@ -20,8 +20,39 @@ const LIMITS = { members: 30, items: 400, reminders: 100, prices: 4000 };
 // Alfabeto sem caracteres ambíguos (0/O, 1/I) — o código é ditado por voz/WhatsApp.
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
-function json(data, status = 200) {
-  return new Response(JSON.stringify(data), { status, headers: JSON_HEADERS });
+/* Sessão: além do token que o app guarda no navegador, o servidor grava um cookie
+   com o mesmo token. É o cookie que faz a pessoa continuar dentro por meses — o
+   armazenamento local do site é apagado sozinho por alguns navegadores (o Safari do
+   iPhone limpa depois de alguns dias sem visita), e um cookie posto pelo servidor
+   sobrevive a essa limpeza. 400 dias é o teto que os navegadores aceitam hoje.
+   SameSite=Lax faz o cookie não acompanhar POST/PATCH/DELETE vindos de outro site. */
+const COOKIE_NOME = 'compras_token';
+const COOKIE_DIAS = 400;
+
+function cookieDeSessao(token, seguro) {
+  const base = `${COOKIE_NOME}=${token}; Path=/; Max-Age=${COOKIE_DIAS * 24 * 60 * 60}; HttpOnly; SameSite=Lax`;
+  return seguro ? `${base}; Secure` : base;
+}
+
+function cookieApagado(seguro) {
+  const base = `${COOKIE_NOME}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`;
+  return seguro ? `${base}; Secure` : base;
+}
+
+function tokenDoCookie(request) {
+  const cru = request.headers.get('Cookie') || '';
+  const achado = cru.match(new RegExp(`(?:^|;\\s*)${COOKIE_NOME}=([a-f0-9]{64})`, 'i'));
+  return achado ? achado[1] : null;
+}
+
+// Em http (desenvolvimento) o cookie não pode levar Secure, senão o navegador descarta.
+function conexaoSegura(request) {
+  return new URL(request.url).protocol === 'https:';
+}
+
+function json(data, status = 200, cookie) {
+  const headers = cookie ? { ...JSON_HEADERS, 'Set-Cookie': cookie } : JSON_HEADERS;
+  return new Response(JSON.stringify(data), { status, headers });
 }
 
 function fail(status, message) {
@@ -102,14 +133,16 @@ async function countRows(db, table, houseId) {
   return row ? row.n : 0;
 }
 
-// Resolve o membro pelo Bearer token. Retorna null quando não há token válido.
+/* Resolve o membro pelo token: primeiro o cabeçalho Authorization (o app manda quando
+   ainda tem a cópia local), senão o cookie de sessão. Retorna null se nenhum vale. */
 async function authenticate(request, db) {
   const header = request.headers.get('Authorization') || '';
-  const match = header.match(/^Bearer\s+([a-f0-9]{64})$/i);
-  if (!match) return null;
+  const doHeader = header.match(/^Bearer\s+([a-f0-9]{64})$/i);
+  const token = doHeader ? doHeader[1] : tokenDoCookie(request);
+  if (!token) return null;
   const member = await db
     .prepare('SELECT m.*, h.name AS house_name, h.code AS house_code FROM members m JOIN houses h ON h.id = m.house_id WHERE m.token = ?')
-    .bind(match[1])
+    .bind(token)
     .first();
   return member || null;
 }
@@ -125,7 +158,7 @@ async function readBody(request) {
 
 /* ---------------------------------------------------------------- casa / membros */
 
-async function createHouse(body, db) {
+async function createHouse(body, db, seguro) {
   const houseName = text(body.house_name, 60) || 'Minha casa';
   const memberName = text(body.member_name, 40);
   if (!memberName) return fail(400, 'Informe o seu nome.');
@@ -155,10 +188,10 @@ async function createHouse(body, db) {
   return json({
     house: { id: houseId, name: houseName, code },
     member: { id: memberId, name: memberName, token: memberToken },
-  }, 201);
+  }, 201, cookieDeSessao(memberToken, seguro));
 }
 
-async function joinHouse(body, db) {
+async function joinHouse(body, db, seguro) {
   const code = text(body.code, 12).toUpperCase().replace(/[^A-Z0-9]/g, '');
   const memberName = text(body.member_name, 40);
   if (!code) return fail(400, 'Informe o código da casa.');
@@ -180,7 +213,7 @@ async function joinHouse(body, db) {
   return json({
     house: { id: house.id, name: house.name, code: house.code },
     member: { id: memberId, name: memberName, token: memberToken },
-  }, 201);
+  }, 201, cookieDeSessao(memberToken, seguro));
 }
 
 /* Estado completo da casa numa chamada só: o app faz polling deste endpoint, então
@@ -444,13 +477,28 @@ async function api(request, env) {
   if (!db) return fail(500, 'Banco não configurado neste ambiente.');
   if (!resource) return json({ ok: true, service: 'compras-da-casa' });
 
+  const seguro = conexaoSegura(request);
+
   try {
     // Rotas abertas: criar casa e entrar com código.
     if (request.method === 'POST' && resource === 'casas' && !resourceId) {
-      return await createHouse(await readBody(request), db);
+      return await createHouse(await readBody(request), db, seguro);
     }
     if (request.method === 'POST' && resource === 'casas' && resourceId === 'entrar') {
-      return await joinHouse(await readBody(request), db);
+      return await joinHouse(await readBody(request), db, seguro);
+    }
+
+    /* "Ainda estou logado?" — o app pergunta isso ao abrir, porque não consegue ler o
+       cookie de sessão (ele é HttpOnly de propósito). Responde 200 nos dois casos: não
+       estar logado é resposta legítima aqui, não erro. */
+    if (request.method === 'GET' && resource === 'sessao') {
+      const atual = await authenticate(request, db);
+      if (!atual) return json({ dentro: false });
+      return json({
+        dentro: true,
+        house: { id: atual.house_id, name: atual.house_name, code: atual.house_code },
+        me: { id: atual.id, name: atual.name },
+      });
     }
 
     const member = await authenticate(request, db);
@@ -483,7 +531,7 @@ async function api(request, env) {
 
     if (request.method === 'DELETE' && resource === 'sair') {
       await db.prepare('DELETE FROM members WHERE id = ?').bind(member.id).run();
-      return json({ ok: true });
+      return json({ ok: true }, 200, cookieApagado(seguro));
     }
 
     return fail(404, 'Rota não encontrada.');

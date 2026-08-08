@@ -69,7 +69,8 @@ export type HouseState = {
 };
 
 export type Session = {
-  token: string;
+  /** null quando a cópia local sumiu e quem sustenta a sessão é o cookie do servidor. */
+  token: string | null;
   house: House;
   member: Me;
 };

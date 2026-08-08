@@ -1,5 +1,10 @@
-// Cliente da API. A API é servida pelo próprio site (Cloudflare Pages Functions em
-// /api), então não há endereço externo, chave nem CORS: caminho relativo e pronto.
+// Cliente da API. A API é servida pelo próprio site (o mesmo Worker, em /api), então
+// não há endereço externo, chave nem CORS: caminho relativo e pronto.
+//
+// A sessão viaja de duas formas: o token guardado no navegador (cabeçalho Authorization)
+// e o cookie que o servidor grava. Quando o navegador limpa o armazenamento local — o
+// Safari do iPhone faz isso sozinho depois de alguns dias — o cookie continua valendo,
+// então a chamada vai sem cabeçalho e mesmo assim é reconhecida.
 
 import { clearSession, getToken } from './session';
 import type { House, HouseState, Item, Me, Price, Reminder } from './types';
@@ -15,14 +20,14 @@ export class ApiError extends Error {
 async function request<T>(path: string, options: RequestInit = {}, auth = true): Promise<T> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (auth) {
+    // Sem token local a chamada segue assim mesmo: o cookie de sessão responde por ela.
     const token = getToken();
-    if (!token) throw new ApiError(401, 'Você não está em nenhuma casa.');
-    headers.Authorization = `Bearer ${token}`;
+    if (token) headers.Authorization = `Bearer ${token}`;
   }
 
   let response: Response;
   try {
-    response = await fetch(path, { ...options, headers });
+    response = await fetch(path, { ...options, headers, credentials: 'same-origin' });
   } catch {
     throw new ApiError(0, 'Sem conexão. Verifique a internet e tente de novo.');
   }
@@ -52,6 +57,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ code, member_name: memberName }),
     }, false);
+  },
+
+  /** "Ainda estou logado?" — responde pelo cookie, sem depender da cópia local. */
+  sessao() {
+    return request<{ dentro: boolean; house?: House; me?: Me }>('/api/sessao');
   },
 
   estado() {

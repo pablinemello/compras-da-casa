@@ -8,7 +8,7 @@
 import { useEffect, useState } from 'react';
 import { AlarmClock, AlertCircle, Home, Loader2, ShoppingBasket, Tag, X } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
-import { getSession, updateSessionHouse } from '@/lib/session';
+import { getSession, setSession, updateSessionHouse } from '@/lib/session';
 import { useEstado } from '@/lib/useEstado';
 import Entrar from '@/pages/Entrar';
 import Lista from '@/pages/Lista';
@@ -38,10 +38,28 @@ function codigoDoConvite(): string | undefined {
 
 export default function App() {
   const [sessao, setSessao] = useState(() => getSession());
+  // Sem cópia local, ainda pode haver o cookie de sessão: perguntamos ao servidor antes
+  // de mandar a pessoa para a tela de entrada.
+  const [restaurando, setRestaurando] = useState(() => getSession() === null);
   const [aba, setAba] = useState<Aba>('lista');
   const [erro, setErro] = useState<string | null>(null);
 
   const { estado, carregando, sincronizando, expirou, recarregar } = useEstado(!!sessao);
+
+  useEffect(() => {
+    if (!restaurando) return;
+    let cancelado = false;
+    api.sessao()
+      .then((resposta) => {
+        if (cancelado || !resposta.dentro || !resposta.house || !resposta.me) return;
+        // Token fica null: quem autentica daqui em diante é o cookie.
+        setSession(null, resposta.house, resposta.me);
+        setSessao(getSession());
+      })
+      .catch(() => { /* sem rede ou sem cookie — cai na tela de entrada */ })
+      .finally(() => { if (!cancelado) setRestaurando(false); });
+    return () => { cancelado = true; };
+  }, [restaurando]);
 
   // Token vencido (a pessoa saiu da casa em outro aparelho): volta para a entrada.
   useEffect(() => {
@@ -66,6 +84,14 @@ export default function App() {
     const timer = setTimeout(() => setErro(null), 5000);
     return () => clearTimeout(timer);
   }, [erro]);
+
+  if (restaurando) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-3">
+        <Loader2 size={26} className="animate-spin text-emerald-600" />
+      </div>
+    );
+  }
 
   if (!sessao) {
     return <Entrar codigoConvite={codigoDoConvite()} onEntrou={() => setSessao(getSession())} />;
