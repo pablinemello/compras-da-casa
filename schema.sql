@@ -6,19 +6,25 @@
 CREATE TABLE IF NOT EXISTS houses (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
-  code TEXT NOT NULL UNIQUE,
+  name_key TEXT NOT NULL,                     -- nome normalizado: é por ele que se entra
+  code TEXT NOT NULL UNIQUE,                  -- token curto do link de convite
   created_at INTEGER NOT NULL
 );
+-- Duas casas com o mesmo nome tornariam o login ambíguo.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_houses_name_key ON houses(name_key);
 
 CREATE TABLE IF NOT EXISTS members (
   id TEXT PRIMARY KEY,
   house_id TEXT NOT NULL,
   name TEXT NOT NULL,
+  name_key TEXT NOT NULL,                     -- nome normalizado: é por ele que se entra
   token TEXT NOT NULL UNIQUE,
   created_at INTEGER NOT NULL,
   last_seen_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_members_house ON members(house_id);
+-- Dois "Arthur" na mesma casa tornariam o login ambíguo.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_members_house_name ON members(house_id, name_key);
 
 CREATE TABLE IF NOT EXISTS items (
   id TEXT PRIMARY KEY,

@@ -8,9 +8,12 @@ Projeto independente — não depende de nenhum outro sistema.
 
 ## O que ele faz
 
-**Uma casa, várias pessoas.** Quem cria a casa recebe um código de 6 caracteres e um
-link de convite. Quem abre o link só escreve o nome e já está dentro: mesma lista,
-mesmos lembretes, mesmos preços. Sem e-mail, sem senha, sem cadastro.
+**Uma casa, várias pessoas.** Entra-se com **nome da casa + nome da pessoa**, sem senha.
+Só entra quem já está cadastrado na casa: quem criou a casa cadastra as outras pessoas na
+aba Casa, e pode excluir quem sair de lá — excluir derruba o acesso na hora.
+
+O link de convite carrega um código curto que serve só para preencher o nome da casa na
+tela de entrada; ele não dá acesso a nada sozinho.
 
 **Lista compartilhada.** Adicionar no topo, marcar com um toque, ver quem adicionou e
 quem comprou. As telas se atualizam a cada 8 segundos, então duas pessoas no mercado
@@ -37,9 +40,17 @@ coberturas diferentes faria o mercado com menos preços cadastrados parecer o ma
 | API | O mesmo Worker (`worker/index.js`), em `/api` — mesmo endereço do site, sem CORS |
 | Banco | Cloudflare D1 (`casa-compras-db`), ligado pela binding `DB` do `wrangler.toml` |
 
-Uma pessoa = um token opaco guardado no navegador dela, enviado em
-`Authorization: Bearer`. O token resolve o membro e, por consequência, a casa — nenhuma
-rota aceita o id da casa vindo do cliente, então ninguém alcança a casa de outra pessoa.
+Uma pessoa = um token opaco, guardado no navegador dela e também num cookie gravado pelo
+servidor (`HttpOnly`, `SameSite=Lax`, 400 dias). O cookie é o que mantém a pessoa logada:
+alguns navegadores limpam o armazenamento local sozinhos — o Safari do iPhone faz isso
+depois de alguns dias sem visita — e o cookie sobrevive a essa limpeza.
+
+O token resolve o membro e, por consequência, a casa. Nenhuma rota aceita o id da casa
+vindo do cliente, então ninguém alcança a casa de outra pessoa.
+
+Sem senha, quem souber o nome da casa e o nome de alguém cadastrado consegue entrar. Para
+uma lista de compras da família isso é o equilíbrio certo entre atrito e proteção; se um
+dia precisar de mais, o caminho natural é um PIN por casa.
 
 ## Rodando na sua máquina
 
@@ -75,8 +86,9 @@ npm run deploy      # ou deixe o push na main fazer isso
 ## Estrutura
 
 ```
-worker/index.js             Worker: serve o site e a API (casas, itens, lembretes, preços)
+worker/index.js             Worker: serve o site e a API (casas, pessoas, itens, lembretes, preços)
 schema.sql                  Tabelas do D1
+migrations/                 Mudanças de schema já aplicadas em produção
 src/lib/                    Cliente da API, sessão, notificações e a comparação de preços
 src/pages/                  Telas: entrada, lista, lembretes, preços, casa e o pop-up
 wrangler.toml               Nome do Worker, pasta dos assets e a ligação com o banco

@@ -7,7 +7,7 @@
 // então a chamada vai sem cabeçalho e mesmo assim é reconhecida.
 
 import { clearSession, getToken } from './session';
-import type { House, HouseState, Item, Me, Price, Reminder } from './types';
+import type { House, HouseState, Item, Me, Member, Price, Reminder } from './types';
 
 export class ApiError extends Error {
   status: number;
@@ -52,11 +52,25 @@ export const api = {
     }, false);
   },
 
-  entrarNaCasa(code: string, memberName: string) {
-    return request<EntryResponse>('/api/casas/entrar', {
+  /** Entrar é por nome da casa + nome da pessoa, e a pessoa precisa já estar cadastrada. */
+  entrar(houseName: string, memberName: string) {
+    return request<EntryResponse>('/api/entrar', {
       method: 'POST',
-      body: JSON.stringify({ code, member_name: memberName }),
+      body: JSON.stringify({ house_name: houseName, member_name: memberName }),
     }, false);
+  },
+
+  /** O link de convite traz só o código; daqui sai o nome da casa para preencher a tela. */
+  casaPorCodigo(code: string) {
+    return request<{ name: string }>(`/api/casas/${encodeURIComponent(code)}`, {}, false);
+  },
+
+  adicionarPessoa(name: string) {
+    return request<{ member: Member }>('/api/membros', { method: 'POST', body: JSON.stringify({ name }) });
+  },
+
+  removerPessoa(memberId: string) {
+    return request<{ ok: true; eu_mesmo: boolean }>(`/api/membros/${memberId}`, { method: 'DELETE' });
   },
 
   /** "Ainda estou logado?" — responde pelo cookie, sem depender da cópia local. */

@@ -159,9 +159,15 @@ async function readBody(request) {
 /* ---------------------------------------------------------------- casa / membros */
 
 async function createHouse(body, db, seguro) {
-  const houseName = text(body.house_name, 60) || 'Minha casa';
+  const houseName = text(body.house_name, 60);
   const memberName = text(body.member_name, 40);
+  if (!houseName) return fail(400, 'Informe o nome da casa.');
   if (!memberName) return fail(400, 'Informe o seu nome.');
+
+  // O nome da casa é a "identidade" no login, então não pode repetir.
+  const houseKey = normalizeKey(houseName);
+  const existente = await db.prepare('SELECT id FROM houses WHERE name_key = ?').bind(houseKey).first();
+  if (existente) return fail(409, 'Já existe uma casa com esse nome. Escolha outro.');
 
   const now = Date.now();
   const houseId = id();
@@ -171,19 +177,19 @@ async function createHouse(body, db, seguro) {
   for (let attempt = 0; attempt < 5 && !code; attempt += 1) {
     const candidate = houseCode();
     try {
-      await db.prepare('INSERT INTO houses (id, name, code, created_at) VALUES (?, ?, ?, ?)')
-        .bind(houseId, houseName, candidate, now).run();
+      await db.prepare('INSERT INTO houses (id, name, name_key, code, created_at) VALUES (?, ?, ?, ?, ?)')
+        .bind(houseId, houseName, houseKey, candidate, now).run();
       code = candidate;
     } catch (err) {
       if (!String(err).includes('UNIQUE')) throw err;
     }
   }
-  if (!code) return fail(500, 'Não consegui gerar o código da casa. Tente de novo.');
+  if (!code) return fail(500, 'Não consegui criar a casa. Tente de novo.');
 
   const memberToken = token();
   const memberId = id();
-  await db.prepare('INSERT INTO members (id, house_id, name, token, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?)')
-    .bind(memberId, houseId, memberName, memberToken, now, now).run();
+  await db.prepare('INSERT INTO members (id, house_id, name, name_key, token, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .bind(memberId, houseId, memberName, normalizeKey(memberName), memberToken, now, now).run();
 
   return json({
     house: { id: houseId, name: houseName, code },
@@ -191,29 +197,76 @@ async function createHouse(body, db, seguro) {
   }, 201, cookieDeSessao(memberToken, seguro));
 }
 
-async function joinHouse(body, db, seguro) {
-  const code = text(body.code, 12).toUpperCase().replace(/[^A-Z0-9]/g, '');
+/* Entrar: nome da casa + nome da pessoa, e a pessoa precisa já estar cadastrada na
+   casa. É o que dá sentido a excluir alguém — antes, qualquer um com o código entrava
+   digitando um nome novo, e cada entrada criava uma pessoa a mais. */
+async function loginHouse(body, db, seguro) {
+  const houseName = text(body.house_name, 60);
   const memberName = text(body.member_name, 40);
-  if (!code) return fail(400, 'Informe o código da casa.');
+  if (!houseName) return fail(400, 'Informe o nome da casa.');
   if (!memberName) return fail(400, 'Informe o seu nome.');
 
-  const house = await db.prepare('SELECT * FROM houses WHERE code = ?').bind(code).first();
-  if (!house) return fail(404, 'Código não encontrado. Confira com quem te convidou.');
+  const house = await db.prepare('SELECT * FROM houses WHERE name_key = ?').bind(normalizeKey(houseName)).first();
+  if (!house) return fail(404, 'Não encontrei essa casa. Confira o nome com quem já usa.');
 
-  if (await countRows(db, 'members', house.id) >= LIMITS.members) {
-    return fail(400, 'Esta casa já atingiu o limite de pessoas.');
+  const member = await db.prepare('SELECT * FROM members WHERE house_id = ? AND name_key = ?')
+    .bind(house.id, normalizeKey(memberName)).first();
+  if (!member) {
+    return fail(404, `${memberName} ainda não está na casa ${house.name}. Peça para alguém de lá adicionar você.`);
   }
 
-  const now = Date.now();
-  const memberToken = token();
-  const memberId = id();
-  await db.prepare('INSERT INTO members (id, house_id, name, token, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?)')
-    .bind(memberId, house.id, memberName, memberToken, now, now).run();
+  await db.prepare('UPDATE members SET last_seen_at = ? WHERE id = ?').bind(Date.now(), member.id).run();
 
   return json({
     house: { id: house.id, name: house.name, code: house.code },
-    member: { id: memberId, name: memberName, token: memberToken },
-  }, 201, cookieDeSessao(memberToken, seguro));
+    member: { id: member.id, name: member.name, token: member.token },
+  }, 200, cookieDeSessao(member.token, seguro));
+}
+
+/* O link de convite carrega só o código da casa, e ele serve apenas para preencher o
+   nome da casa na tela de entrada — não dá acesso a nada por si só. */
+async function houseByCode(code, db) {
+  const house = await db.prepare('SELECT name FROM houses WHERE code = ?')
+    .bind(text(code, 12).toUpperCase().replace(/[^A-Z0-9]/g, '')).first();
+  if (!house) return fail(404, 'Casa não encontrada.');
+  return json({ name: house.name });
+}
+
+async function createMember(body, member, db) {
+  const name = text(body.name, 40);
+  if (!name) return fail(400, 'Informe o nome da pessoa.');
+  if (await countRows(db, 'members', member.house_id) >= LIMITS.members) {
+    return fail(400, 'Esta casa já atingiu o limite de pessoas.');
+  }
+
+  const nameKey = normalizeKey(name);
+  const existente = await db.prepare('SELECT id FROM members WHERE house_id = ? AND name_key = ?')
+    .bind(member.house_id, nameKey).first();
+  if (existente) return fail(409, `Já existe alguém chamado ${name} nesta casa.`);
+
+  const now = Date.now();
+  const novoId = id();
+  await db.prepare('INSERT INTO members (id, house_id, name, name_key, token, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .bind(novoId, member.house_id, name, nameKey, token(), now, now).run();
+
+  const criado = await db.prepare('SELECT id, name, created_at, last_seen_at FROM members WHERE id = ?').bind(novoId).first();
+  return json({ member: criado }, 201);
+}
+
+/* Excluir alguém encerra a sessão dessa pessoa na hora (o token dela deixa de resolver).
+   Excluir a si mesmo é permitido e equivale a sair da casa de vez. */
+async function deleteMember(memberId, member, db, seguro) {
+  const alvo = await db.prepare('SELECT * FROM members WHERE id = ? AND house_id = ?')
+    .bind(memberId, member.house_id).first();
+  if (!alvo) return fail(404, 'Pessoa não encontrada nesta casa.');
+
+  const total = await countRows(db, 'members', member.house_id);
+  if (total <= 1) return fail(400, 'A casa precisa de pelo menos uma pessoa.');
+
+  await db.prepare('DELETE FROM members WHERE id = ?').bind(memberId).run();
+
+  const euMesmo = alvo.id === member.id;
+  return json({ ok: true, eu_mesmo: euMesmo }, 200, euMesmo ? cookieApagado(seguro) : undefined);
 }
 
 /* Estado completo da casa numa chamada só: o app faz polling deste endpoint, então
@@ -480,12 +533,15 @@ async function api(request, env) {
   const seguro = conexaoSegura(request);
 
   try {
-    // Rotas abertas: criar casa e entrar com código.
+    // Rotas abertas: criar a casa, entrar nela e ler o nome da casa de um convite.
     if (request.method === 'POST' && resource === 'casas' && !resourceId) {
       return await createHouse(await readBody(request), db, seguro);
     }
-    if (request.method === 'POST' && resource === 'casas' && resourceId === 'entrar') {
-      return await joinHouse(await readBody(request), db, seguro);
+    if (request.method === 'POST' && resource === 'entrar') {
+      return await loginHouse(await readBody(request), db, seguro);
+    }
+    if (request.method === 'GET' && resource === 'casas' && resourceId) {
+      return await houseByCode(resourceId, db);
     }
 
     /* "Ainda estou logado?" — o app pergunta isso ao abrir, porque não consegue ler o
@@ -529,8 +585,14 @@ async function api(request, env) {
       if (request.method === 'DELETE' && resourceId) return await deletePrice(resourceId, member, db);
     }
 
+    if (resource === 'membros') {
+      if (request.method === 'POST' && !resourceId) return await createMember(body, member, db);
+      if (request.method === 'DELETE' && resourceId) return await deleteMember(resourceId, member, db, seguro);
+    }
+
+    // Sair é só encerrar a sessão neste aparelho — a pessoa continua na casa e pode
+    // entrar de novo com o nome. Quem some da casa é quem for excluído em /membros.
     if (request.method === 'DELETE' && resource === 'sair') {
-      await db.prepare('DELETE FROM members WHERE id = ?').bind(member.id).run();
       return json({ ok: true }, 200, cookieApagado(seguro));
     }
 

@@ -127,7 +127,7 @@ export default function App() {
           <div className="min-w-0 flex-1">
             <h1 className="font-bold leading-tight truncate">{estado.house.name}</h1>
             <p className="text-[11px] text-emerald-100 leading-tight">
-              {estado.members.length} {estado.members.length === 1 ? 'pessoa' : 'pessoas'} · código {estado.house.code}
+              {estado.members.length} {estado.members.length === 1 ? 'pessoa' : 'pessoas'} na casa
             </p>
           </div>
           {sincronizando && <Loader2 size={15} className="animate-spin text-emerald-100 shrink-0" />}
@@ -163,7 +163,9 @@ export default function App() {
         {aba === 'lista' && <Lista state={estado} recarregar={recarregar} onErro={setErro} />}
         {aba === 'lembretes' && <Lembretes state={estado} recarregar={recarregar} onErro={setErro} />}
         {aba === 'precos' && <Precos state={estado} recarregar={recarregar} onErro={setErro} />}
-        {aba === 'casa' && <Casa state={estado} onSaiu={() => setSessao(null)} onErro={setErro} />}
+        {aba === 'casa' && (
+          <Casa state={estado} recarregar={recarregar} onSaiu={() => setSessao(null)} onErro={setErro} />
+        )}
       </main>
 
       {/* Barra inferior (celular) */}
