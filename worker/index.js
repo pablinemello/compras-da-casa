@@ -1,5 +1,9 @@
-/* API do Compras da Casa. Roda como Cloudflare Pages Function no MESMO endereço do
-   site (/api/...), então não há serviço separado nem CORS no meio.
+/* Compras da Casa — Worker único: serve o site (assets estáticos do dist/) e a API
+   em /api no MESMO endereço, então não há serviço separado nem CORS no meio.
+
+   Os arquivos estáticos são entregues pela própria plataforma antes do código rodar;
+   este Worker só é chamado no que não é arquivo: as rotas /api e os caminhos do app
+   (como /entrar/CODIGO), que devolvem o index.html para o React assumir dali.
 
    Autenticação: cada pessoa que entra na casa ganha um token opaco guardado no
    navegador dela e enviado em "Authorization: Bearer <token>". O token resolve o
@@ -429,8 +433,7 @@ async function deletePrice(priceId, member, db) {
 
 /* --------------------------------------------------------------------- roteador */
 
-export async function onRequest(context) {
-  const { request, env } = context;
+async function api(request, env) {
   const db = env.DB;
   const path = new URL(request.url).pathname.replace(/\/+$/, '');
   const parts = path.split('/').filter(Boolean); // ['api', 'itens', ':id', 'acao']
@@ -489,3 +492,18 @@ export async function onRequest(context) {
     return fail(500, 'Erro no servidor. Tente de novo em instantes.');
   }
 }
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname === '/api' || url.pathname.startsWith('/api/')) return api(request, env);
+
+    // Chegou aqui porque não é arquivo estático: é uma rota do app (/entrar/CODIGO).
+    // Devolvemos o index.html com o status certo para o React assumir a navegação.
+    const index = await env.ASSETS.fetch(new Request(new URL('/', url), request));
+    return new Response(index.body, {
+      status: 200,
+      headers: index.headers,
+    });
+  },
+};

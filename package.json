@@ -5,10 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "dev:api": "npm run build && wrangler pages dev --port 8788",
+    "dev:api": "npm run build && wrangler dev --port 8788",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "deploy": "npm run build && wrangler pages deploy",
+    "deploy": "npm run build && wrangler deploy",
     "db:local": "wrangler d1 execute casa-compras-db --local --file=schema.sql -y",
     "db:remoto": "wrangler d1 execute casa-compras-db --remote --file=schema.sql -y"
   },
@@ -27,6 +27,6 @@
     "tailwindcss": "^3.4.14",
     "typescript": "^5.6.3",
     "vite": "^5.4.11",
-    "wrangler": "^3.90.0"
+    "wrangler": "^4.20.0"
   }
 }

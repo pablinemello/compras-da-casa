@@ -33,8 +33,8 @@ coberturas diferentes faria o mercado com menos preços cadastrados parecer o ma
 
 | Camada | O que é |
 |---|---|
-| Site | React + Vite + Tailwind, publicado no Cloudflare Pages |
-| API | Cloudflare Pages Functions em `functions/api/` — mesmo endereço do site, sem CORS |
+| Site | React + Vite + Tailwind, servido como assets estáticos do Worker |
+| API | O mesmo Worker (`worker/index.js`), em `/api` — mesmo endereço do site, sem CORS |
 | Banco | Cloudflare D1 (`casa-compras-db`), ligado pela binding `DB` do `wrangler.toml` |
 
 Uma pessoa = um token opaco guardado no navegador dela, enviado em
@@ -49,7 +49,7 @@ npm install
 # 1) cria as tabelas no banco LOCAL de teste
 npm run db:local
 
-# 2) sobe a API (Pages Functions + D1 local) em :8788
+# 2) sobe o Worker (site + API + D1 local) em :8788
 npm run dev:api
 
 # 3) em outro terminal, sobe o site em :5173 (já com proxy do /api para o :8788)
@@ -61,11 +61,11 @@ npm run dev
 O deploy é automático a cada push na `main` (workflow `.github/workflows/deploy.yml`).
 O repositório precisa de dois segredos em *Settings → Secrets and variables → Actions*:
 
-- `CLOUDFLARE_API_TOKEN` — token com permissão de editar Cloudflare Pages
+- `CLOUDFLARE_API_TOKEN` — token com permissão de editar Workers e D1
 - `CLOUDFLARE_ACCOUNT_ID` — id da conta Cloudflare
 
-Na primeira vez, crie o projeto de Pages com o nome `compras-da-casa` (é o `name` do
-`wrangler.toml`) e aplique o schema no banco de produção:
+O schema do banco de produção já está aplicado. Para recriá-lo do zero, ou para publicar
+da sua máquina:
 
 ```bash
 npm run db:remoto
@@ -75,11 +75,11 @@ npm run deploy      # ou deixe o push na main fazer isso
 ## Estrutura
 
 ```
-functions/api/[[rota]].js   API inteira (casas, itens, lembretes, preços)
+worker/index.js             Worker: serve o site e a API (casas, itens, lembretes, preços)
 schema.sql                  Tabelas do D1
 src/lib/                    Cliente da API, sessão, notificações e a comparação de preços
 src/pages/                  Telas: entrada, lista, lembretes, preços, casa e o pop-up
-wrangler.toml               Nome do projeto Pages e a ligação com o banco
+wrangler.toml               Nome do Worker, pasta dos assets e a ligação com o banco
 ```
 
 ## Limite conhecido

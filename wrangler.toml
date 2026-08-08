@@ -1,8 +1,13 @@
-# Projeto Cloudflare Pages "compras-da-casa": serve o site (dist/) e a API
-# (functions/) no mesmo endereço, com o banco D1 ligado direto — sem serviço à parte.
+# Worker único que serve o site e a API no mesmo endereço.
+# Os arquivos de dist/ são entregues como assets estáticos pela plataforma; o Worker
+# só roda no que não é arquivo (as rotas /api e os caminhos do app, como /entrar/XYZ).
 name = "compras-da-casa"
+main = "worker/index.js"
 compatibility_date = "2024-11-01"
-pages_build_output_dir = "dist"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
 
 [[d1_databases]]
 binding = "DB"
