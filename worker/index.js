@@ -15,7 +15,7 @@
 const JSON_HEADERS = { 'Content-Type': 'application/json; charset=utf-8' };
 
 // Tetos por casa — evitam que um erro de loop no cliente encha o banco.
-const LIMITS = { members: 30, items: 400, reminders: 100, prices: 4000 };
+const LIMITS = { members: 30, items: 400, reminders: 100, prices: 4000, avoid: 300 };
 
 // Alfabeto sem caracteres ambíguos (0/O, 1/I) — o código é ditado por voz/WhatsApp.
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -273,11 +273,12 @@ async function deleteMember(memberId, member, db, seguro) {
    quem está no mercado vê o que a outra pessoa marcou em poucos segundos. */
 async function houseState(member, db) {
   const houseId = member.house_id;
-  const [members, items, reminders, prices] = await Promise.all([
+  const [members, items, reminders, prices, avoid] = await Promise.all([
     db.prepare('SELECT id, name, created_at, last_seen_at FROM members WHERE house_id = ? ORDER BY created_at').bind(houseId).all(),
     db.prepare('SELECT * FROM items WHERE house_id = ? ORDER BY done, created_at DESC').bind(houseId).all(),
     db.prepare('SELECT * FROM reminders WHERE house_id = ? ORDER BY active DESC, due_at').bind(houseId).all(),
     db.prepare('SELECT * FROM prices WHERE house_id = ? ORDER BY created_at DESC LIMIT 1000').bind(houseId).all(),
+    db.prepare('SELECT * FROM avoid WHERE house_id = ? ORDER BY created_at DESC').bind(houseId).all(),
   ]);
 
   return json({
@@ -287,6 +288,7 @@ async function houseState(member, db) {
     items: items.results || [],
     reminders: reminders.results || [],
     prices: prices.results || [],
+    avoid: avoid.results || [],
   });
 }
 
@@ -474,6 +476,62 @@ async function deleteReminder(reminderId, member, db) {
   return json({ ok: true });
 }
 
+/* ----------------------------------------------------------------- não comprar */
+
+async function createAvoid(body, member, db) {
+  const name = text(body.name, 60);
+  if (!name) return fail(400, 'Informe o produto ou a empresa.');
+  if (await countRows(db, 'avoid', member.house_id) >= LIMITS.avoid) {
+    return fail(400, 'A lista de não comprar está cheia.');
+  }
+
+  const nameKey = normalizeKey(name);
+  const existente = await db.prepare('SELECT id FROM avoid WHERE house_id = ? AND name_key = ?')
+    .bind(member.house_id, nameKey).first();
+  if (existente) return fail(409, `${name} já está na lista de não comprar.`);
+
+  const now = Date.now();
+  const avoidId = id();
+  await db.prepare(
+    `INSERT INTO avoid (id, house_id, kind, name, name_key, reason, created_by, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).bind(
+    avoidId, member.house_id, body.kind === 'empresa' ? 'empresa' : 'produto',
+    name, nameKey, optionalText(body.reason, 300), member.name, now, now
+  ).run();
+
+  const criado = await db.prepare('SELECT * FROM avoid WHERE id = ?').bind(avoidId).first();
+  return json({ avoid: criado }, 201);
+}
+
+async function updateAvoid(avoidId, body, member, db) {
+  const atual = await db.prepare('SELECT * FROM avoid WHERE id = ? AND house_id = ?')
+    .bind(avoidId, member.house_id).first();
+  if (!atual) return fail(404, 'Registro não encontrado.');
+
+  const name = body.name === undefined ? atual.name : text(body.name, 60) || atual.name;
+  const nameKey = normalizeKey(name);
+  if (nameKey !== atual.name_key) {
+    const outro = await db.prepare('SELECT id FROM avoid WHERE house_id = ? AND name_key = ? AND id <> ?')
+      .bind(member.house_id, nameKey, avoidId).first();
+    if (outro) return fail(409, `${name} já está na lista de não comprar.`);
+  }
+
+  const kind = body.kind === undefined ? atual.kind : (body.kind === 'empresa' ? 'empresa' : 'produto');
+  const reason = body.reason === undefined ? atual.reason : optionalText(body.reason, 300);
+
+  await db.prepare('UPDATE avoid SET kind = ?, name = ?, name_key = ?, reason = ?, updated_at = ? WHERE id = ? AND house_id = ?')
+    .bind(kind, name, nameKey, reason, Date.now(), avoidId, member.house_id).run();
+
+  const atualizado = await db.prepare('SELECT * FROM avoid WHERE id = ?').bind(avoidId).first();
+  return json({ avoid: atualizado });
+}
+
+async function deleteAvoid(avoidId, member, db) {
+  await db.prepare('DELETE FROM avoid WHERE id = ? AND house_id = ?').bind(avoidId, member.house_id).run();
+  return json({ ok: true });
+}
+
 /* ---------------------------------------------------------------------- preços */
 
 async function insertPrice(data, member, db) {
@@ -583,6 +641,12 @@ async function api(request, env) {
     if (resource === 'precos') {
       if (request.method === 'POST' && !resourceId) return await createPrice(body, member, db);
       if (request.method === 'DELETE' && resourceId) return await deletePrice(resourceId, member, db);
+    }
+
+    if (resource === 'nao-comprar') {
+      if (request.method === 'POST' && !resourceId) return await createAvoid(body, member, db);
+      if (request.method === 'PATCH' && resourceId) return await updateAvoid(resourceId, body, member, db);
+      if (request.method === 'DELETE' && resourceId) return await deleteAvoid(resourceId, member, db);
     }
 
     if (resource === 'membros') {

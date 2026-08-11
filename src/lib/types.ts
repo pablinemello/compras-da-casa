@@ -59,6 +59,21 @@ export type Price = {
   created_at: number;
 };
 
+export type AvoidKind = 'produto' | 'empresa';
+
+/** Empresa ou produto que a casa decidiu não comprar mais, e o porquê. */
+export type Avoid = {
+  id: string;
+  house_id: string;
+  kind: AvoidKind;
+  name: string;
+  name_key: string;
+  reason: string | null;
+  created_by: string | null;
+  created_at: number;
+  updated_at: number;
+};
+
 export type HouseState = {
   house: House;
   me: Me;
@@ -66,6 +81,7 @@ export type HouseState = {
   items: Item[];
   reminders: Reminder[];
   prices: Price[];
+  avoid: Avoid[];
 };
 
 export type Session = {

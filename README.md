@@ -24,6 +24,12 @@ enxergam a mesma coisa.
 jogar o item na lista ao concluir — bom para o que se repete: ração, café, produto de
 limpeza. Com permissão do navegador, o aviso também aparece fora da aba.
 
+**Não comprar.** Uma aba para registrar empresas e produtos que a casa decidiu não
+comprar mais, com o motivo. Não fica só anotado: quando alguém digita um item que contém
+um desses nomes, o aviso aparece na hora — antes de adicionar — e a linha do item na lista
+fica marcada com o motivo. O reconhecimento é por trecho do nome ("Marca Ruim" pega "Leite
+da Marca Ruim"); termos com menos de 4 letras só valem exatos, para não dar alarme falso.
+
 **Comparação de preços.** Alimentada pelo que a casa cadastra: pela aba Preços ou
 informando o valor na hora de marcar o item como comprado. Mostra o melhor mercado por
 produto, se o preço subiu ou caiu desde o último registro e quanto a lista de hoje
@@ -86,7 +92,7 @@ npm run deploy      # ou deixe o push na main fazer isso
 ## Estrutura
 
 ```
-worker/index.js             Worker: serve o site e a API (casas, pessoas, itens, lembretes, preços)
+worker/index.js             Worker: serve o site e a API (casas, pessoas, itens, lembretes, preços, não comprar)
 schema.sql                  Tabelas do D1
 migrations/                 Mudanças de schema já aplicadas em produção
 src/lib/                    Cliente da API, sessão, notificações e a comparação de preços

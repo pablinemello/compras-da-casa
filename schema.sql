@@ -73,3 +73,19 @@ CREATE TABLE IF NOT EXISTS prices (
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_prices_house ON prices(house_id, product_key, created_at);
+
+-- Empresas e produtos que a casa decidiu não comprar mais.
+CREATE TABLE IF NOT EXISTS avoid (
+  id TEXT PRIMARY KEY,
+  house_id TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'produto',       -- produto | empresa
+  name TEXT NOT NULL,
+  name_key TEXT NOT NULL,
+  reason TEXT,                                -- por que a casa parou de comprar
+  created_by TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_avoid_house ON avoid(house_id);
+-- O mesmo nome não precisa aparecer duas vezes na lista da casa.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_avoid_house_name ON avoid(house_id, name_key);

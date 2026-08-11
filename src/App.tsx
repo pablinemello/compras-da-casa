@@ -6,7 +6,7 @@
 // link de convite, /entrar/CODIGO, que é lido direto do endereço.
 
 import { useEffect, useState } from 'react';
-import { AlarmClock, AlertCircle, Home, Loader2, ShoppingBasket, Tag, X } from 'lucide-react';
+import { AlarmClock, AlertCircle, Ban, Home, Loader2, ShoppingBasket, Tag, X } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { getSession, setSession, updateSessionHouse } from '@/lib/session';
 import { useEstado } from '@/lib/useEstado';
@@ -14,15 +14,17 @@ import Entrar from '@/pages/Entrar';
 import Lista from '@/pages/Lista';
 import Lembretes from '@/pages/Lembretes';
 import Precos from '@/pages/Precos';
+import NaoComprar from '@/pages/NaoComprar';
 import Casa from '@/pages/Casa';
 import { LembretePopup } from '@/pages/LembretePopup';
 
-type Aba = 'lista' | 'lembretes' | 'precos' | 'casa';
+type Aba = 'lista' | 'lembretes' | 'precos' | 'evitar' | 'casa';
 
 const ABAS: { id: Aba; label: string; icone: typeof Home }[] = [
   { id: 'lista', label: 'Lista', icone: ShoppingBasket },
   { id: 'lembretes', label: 'Lembretes', icone: AlarmClock },
   { id: 'precos', label: 'Preços', icone: Tag },
+  { id: 'evitar', label: 'Não comprar', icone: Ban },
   { id: 'casa', label: 'Casa', icone: Home },
 ];
 
@@ -163,6 +165,7 @@ export default function App() {
         {aba === 'lista' && <Lista state={estado} recarregar={recarregar} onErro={setErro} />}
         {aba === 'lembretes' && <Lembretes state={estado} recarregar={recarregar} onErro={setErro} />}
         {aba === 'precos' && <Precos state={estado} recarregar={recarregar} onErro={setErro} />}
+        {aba === 'evitar' && <NaoComprar state={estado} recarregar={recarregar} onErro={setErro} />}
         {aba === 'casa' && (
           <Casa state={estado} recarregar={recarregar} onSaiu={() => setSessao(null)} onErro={setErro} />
         )}
@@ -170,20 +173,20 @@ export default function App() {
 
       {/* Barra inferior (celular) */}
       <nav className="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-zinc-200 pb-[env(safe-area-inset-bottom)]">
-        <div className="grid grid-cols-4">
+        <div className="grid grid-cols-5">
           {ABAS.map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => setAba(item.id)}
-              className={`relative flex flex-col items-center gap-0.5 py-2.5 text-[11px] font-semibold transition-colors ${
+              className={`relative flex flex-col items-center gap-0.5 py-2.5 px-0.5 text-[10px] leading-tight text-center font-semibold transition-colors ${
                 aba === item.id ? 'text-emerald-600' : 'text-zinc-400'
               }`}
             >
               <item.icone size={20} />
               {item.label}
               {item.id === 'lembretes' && vencidos > 0 && (
-                <span className="absolute top-1.5 right-[22%] min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-white text-[9px] font-bold flex items-center justify-center">
+                <span className="absolute top-1 right-[14%] min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-white text-[9px] font-bold flex items-center justify-center">
                   {vencidos}
                 </span>
               )}

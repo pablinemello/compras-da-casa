@@ -3,9 +3,10 @@
 // atalho para registrar quanto custou (o que alimenta a comparação de preços).
 
 import { useMemo, useState } from 'react';
-import { Check, Loader2, Pencil, Plus, ShoppingCart, Trash2, X } from 'lucide-react';
+import { Ban, Check, Loader2, Pencil, Plus, ShoppingCart, Trash2, X } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { chaveNormalizada, formatarPreco, mercadosConhecidos, resumirProdutos } from '@/lib/precos';
+import { vetoPara } from '@/lib/evitar';
 import { CATEGORIES, UNITS, type HouseState, type Item } from '@/lib/types';
 
 type Props = {
@@ -26,6 +27,9 @@ export default function Lista({ state, recarregar, onErro }: Props) {
   const [editando, setEditando] = useState<Item | null>(null);
 
   const pendentes = state.items.filter((item) => !item.done);
+  // Aviso enquanto a pessoa digita: a decisão de não comprar aparece antes da compra,
+  // não depois. Não bloqueia — a casa pode ter mudado de ideia.
+  const vetoDoNovo = useMemo(() => vetoPara(novo, state.avoid), [novo, state.avoid]);
   const comprados = state.items.filter((item) => item.done);
 
   // Melhor preço conhecido por produto — mostrado ao lado do item como referência.
@@ -96,6 +100,16 @@ export default function Lista({ state, recarregar, onErro }: Props) {
           </button>
         </div>
 
+        {vetoDoNovo && (
+          <div className="flex items-start gap-2 mt-2 p-2.5 rounded-lg bg-red-50 border border-red-100">
+            <Ban size={15} className="shrink-0 mt-0.5 text-red-600" />
+            <p className="text-xs text-red-800 leading-snug">
+              <strong>{vetoDoNovo.name}</strong> está na lista de não comprar
+              {vetoDoNovo.reason ? `: ${vetoDoNovo.reason}` : '.'}
+            </p>
+          </div>
+        )}
+
         {detalhes ? (
           <div className="grid grid-cols-3 gap-2 mt-2">
             <input
@@ -142,6 +156,7 @@ export default function Lista({ state, recarregar, onErro }: Props) {
           <ul className="card divide-y divide-zinc-100 overflow-hidden">
             {pendentes.map((item) => {
               const melhor = melhorPreco.get(chaveNormalizada(item.name));
+              const veto = vetoPara(item.name, state.avoid);
               return (
                 <li key={item.id} className="flex items-start gap-3 p-3">
                   <button
@@ -173,6 +188,15 @@ export default function Lista({ state, recarregar, onErro }: Props) {
                         <span className="text-[11px] text-zinc-300">por {item.created_by}</span>
                       )}
                     </div>
+                    {veto && (
+                      <p className="flex items-start gap-1.5 mt-1 text-[11px] text-red-700 leading-snug">
+                        <Ban size={12} className="shrink-0 mt-0.5" />
+                        <span>
+                          Não comprar <strong>{veto.name}</strong>
+                          {veto.reason ? ` — ${veto.reason}` : ''}
+                        </span>
+                      </p>
+                    )}
                   </div>
 
                   <div className="flex shrink-0 gap-0.5">
