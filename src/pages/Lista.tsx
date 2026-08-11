@@ -7,7 +7,7 @@ import { Ban, Check, Loader2, Pencil, Plus, ShoppingCart, Trash2, X } from 'luci
 import { api, ApiError } from '@/lib/api';
 import { chaveNormalizada, formatarPreco, mercadosConhecidos, resumirProdutos } from '@/lib/precos';
 import { vetoPara } from '@/lib/evitar';
-import { CATEGORIES, UNITS, type HouseState, type Item } from '@/lib/types';
+import { CATEGORIES, CONTENT_UNITS, UNITS, type ContentUnit, type HouseState, type Item } from '@/lib/types';
 
 type Props = {
   state: HouseState;
@@ -271,13 +271,15 @@ export default function Lista({ state, recarregar, onErro }: Props) {
           item={comprando}
           mercados={mercadosConhecidos(state.prices)}
           onFechar={() => setComprando(null)}
-          onConfirmar={async (preco, mercado) => {
+          onConfirmar={async (preco, mercado, conteudo, unidadeConteudo) => {
             const item = comprando;
             setComprando(null);
             await executar(item.id, () => api.atualizarItem(item.id, {
               done: true,
               price: preco,
               store: mercado,
+              content: conteudo,
+              content_unit: unidadeConteudo,
             }));
           }}
         />
@@ -304,13 +306,26 @@ function DialogComprado({ item, mercados, onFechar, onConfirmar }: {
   item: Item;
   mercados: string[];
   onFechar: () => void;
-  onConfirmar: (preco: number | null, mercado: string | null) => void;
+  onConfirmar: (
+    preco: number | null, mercado: string | null,
+    conteudo: number | null, unidadeConteudo: ContentUnit | null,
+  ) => void;
 }) {
   const [preco, setPreco] = useState('');
   const [mercado, setMercado] = useState(mercados[0] || '');
+  const [conteudo, setConteudo] = useState('');
+  const [unidadeConteudo, setUnidadeConteudo] = useState<ContentUnit>('ml');
 
   const valor = parseFloat(preco.replace(',', '.'));
   const podeRegistrar = isFinite(valor) && valor > 0 && mercado.trim().length > 0;
+
+  const medida = parseFloat(conteudo.replace(',', '.'));
+  const temMedida = isFinite(medida) && medida > 0;
+  const emBase = temMedida
+    ? (unidadeConteudo === 'ml' || unidadeConteudo === 'g' ? medida / 1000 : medida) * (item.qty > 0 ? item.qty : 1)
+    : 0;
+  const base = unidadeConteudo === 'ml' || unidadeConteudo === 'L' ? 'L' : 'kg';
+  const porMedida = temMedida && emBase > 0 && isFinite(valor) && valor > 0 ? valor / emBase : null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
@@ -359,20 +374,49 @@ function DialogComprado({ item, mercados, onFechar, onConfirmar }: {
               {mercados.map((nome) => <option key={nome} value={nome} />)}
             </datalist>
           </div>
+
+          <div>
+            <label className="label" htmlFor="conteudo-item">
+              Conteúdo <span className="font-normal normal-case tracking-normal text-zinc-400">(opcional)</span>
+            </label>
+            <div className="flex gap-2">
+              <input
+                id="conteudo-item"
+                className="input flex-1"
+                placeholder="Ex.: 900"
+                value={conteudo}
+                onChange={(e) => setConteudo(e.target.value)}
+                inputMode="decimal"
+              />
+              <select
+                className="select w-24 shrink-0"
+                value={unidadeConteudo}
+                onChange={(e) => setUnidadeConteudo(e.target.value as ContentUnit)}
+                aria-label="Unidade do conteúdo"
+              >
+                {CONTENT_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
+              </select>
+            </div>
+            {porMedida != null && (
+              <p className="mt-1.5 text-xs text-emerald-700 bg-emerald-50 rounded-lg px-2.5 py-1.5">
+                Dá <strong>{formatarPreco(porMedida)} por {base}</strong> — é assim que a comparação fica justa.
+              </p>
+            )}
+          </div>
         </div>
 
         <div className="mt-5 space-y-2">
           <button
             type="button"
             disabled={!podeRegistrar}
-            onClick={() => onConfirmar(valor, mercado.trim())}
+            onClick={() => onConfirmar(valor, mercado.trim(), temMedida ? medida : null, temMedida ? unidadeConteudo : null)}
             className="w-full py-3 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 disabled:opacity-40 transition-colors"
           >
             Salvar preço e marcar
           </button>
           <button
             type="button"
-            onClick={() => onConfirmar(null, null)}
+            onClick={() => onConfirmar(null, null, null, null)}
             className="w-full py-2.5 rounded-xl border border-zinc-300 text-zinc-700 font-semibold text-sm hover:bg-zinc-50 transition-colors"
           >
             Só marcar como comprado

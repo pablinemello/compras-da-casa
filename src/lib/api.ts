@@ -7,7 +7,7 @@
 // então a chamada vai sem cabeçalho e mesmo assim é reconhecida.
 
 import { clearSession, getToken } from './session';
-import type { Avoid, AvoidKind, House, HouseState, Item, Me, Member, Price, Reminder } from './types';
+import type { Avoid, AvoidKind, ContentUnit, House, HouseState, Item, Me, Member, Price, Reminder } from './types';
 
 export class ApiError extends Error {
   status: number;
@@ -90,6 +90,8 @@ export const api = {
     done?: boolean;
     price?: number | null;
     store?: string | null;
+    content?: number | null;
+    content_unit?: ContentUnit | null;
   }) {
     return request<{ item: Item; price: Price | null }>(`/api/itens/${itemId}`, {
       method: 'PATCH',
@@ -141,7 +143,10 @@ export const api = {
     return request<{ ok: true }>(`/api/lembretes/${reminderId}`, { method: 'DELETE' });
   },
 
-  registrarPreco(input: { product: string; store: string; price: number; qty?: number; unit?: string }) {
+  registrarPreco(input: {
+    product: string; store: string; price: number; qty?: number; unit?: string;
+    content?: number | null; content_unit?: ContentUnit | null;
+  }) {
     return request<{ price: Price }>('/api/precos', { method: 'POST', body: JSON.stringify(input) });
   },
 

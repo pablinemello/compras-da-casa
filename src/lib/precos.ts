@@ -5,6 +5,36 @@
 
 import type { Item, Price } from './types';
 
+/** Base de comparação: tudo que é volume vira litro, tudo que é peso vira quilo. */
+export type BaseMedida = 'L' | 'kg';
+
+/**
+ * Quanto o registro traz no total, na base de comparação — conteúdo da embalagem vezes
+ * o número de embalagens. É o denominador do "preço por litro/quilo", que é o único
+ * jeito honesto de comparar 900 ml contra 1 L, ou 400 g contra 1 kg.
+ * Devolve null quando o conteúdo não foi informado (o registro segue valendo pelo preço
+ * da embalagem, só não entra na conta por medida).
+ */
+export function medidaTotal(price: Price): { valor: number; base: BaseMedida } | null {
+  if (!price.content || price.content <= 0 || !price.content_unit) return null;
+  const embalagens = price.qty > 0 ? price.qty : 1;
+  const porEmbalagem = price.content;
+  switch (price.content_unit) {
+    case 'ml': return { valor: (porEmbalagem / 1000) * embalagens, base: 'L' };
+    case 'L': return { valor: porEmbalagem * embalagens, base: 'L' };
+    case 'g': return { valor: (porEmbalagem / 1000) * embalagens, base: 'kg' };
+    case 'kg': return { valor: porEmbalagem * embalagens, base: 'kg' };
+    default: return null;
+  }
+}
+
+/** Preço por litro/quilo de um registro, ou null se o conteúdo não foi informado. */
+export function precoPorMedida(price: Price): { valor: number; base: BaseMedida } | null {
+  const medida = medidaTotal(price);
+  if (!medida || medida.valor <= 0) return null;
+  return { valor: price.price / medida.valor, base: medida.base };
+}
+
 // Mesma normalização do Worker: "Leite Ninho 400g" e "leite ninho 400G" são o mesmo
 // produto. Precisa ficar igual dos dois lados para o agrupamento bater.
 export function chaveNormalizada(value: string): string {
@@ -23,6 +53,12 @@ export type StorePrice = {
   qty: number;
   unit: string;
   unitPrice: number;
+  /** Conteúdo informado da embalagem, quando houver ("900 ml", "1 kg"). */
+  content: number | null;
+  contentUnit: string | null;
+  /** Preço por litro/quilo — null quando o conteúdo não foi informado. */
+  perMeasure: number | null;
+  measureBase: BaseMedida | null;
   at: number;
   by: string | null;
   /** Preço unitário do registro anterior no MESMO mercado — mostra se subiu ou caiu. */
@@ -35,9 +71,16 @@ export type ProductSummary = {
   stores: StorePrice[];
   best: StorePrice;
   worst: StorePrice;
-  /** Quanto se economiza por unidade comprando no mercado mais barato. */
+  /** Quanto se economiza comprando no mercado mais barato, na métrica usada abaixo. */
   savings: number;
   savingsPct: number;
+  /**
+   * true quando TODOS os mercados informaram conteúdo na mesma base — só aí a ordenação
+   * usa o preço por litro/quilo. Com um registro sem conteúdo, comparar por medida
+   * misturaria coisas diferentes, então cai para o preço da embalagem.
+   */
+  porMedida: boolean;
+  measureBase: BaseMedida | null;
   records: number;
   lastAt: number;
 };
@@ -67,6 +110,7 @@ export function resumirProdutos(prices: Price[]): ProductSummary[] {
       const latest = storeRecords[0];
       const previous = storeRecords[1] || null;
       const qty = latest.qty > 0 ? latest.qty : 1;
+      const porMedida = precoPorMedida(latest);
       stores.push({
         store: latest.store,
         storeKey: latest.store_key,
@@ -74,13 +118,24 @@ export function resumirProdutos(prices: Price[]): ProductSummary[] {
         qty,
         unit: latest.unit,
         unitPrice: latest.price / qty,
+        content: latest.content,
+        contentUnit: latest.content_unit,
+        perMeasure: porMedida ? porMedida.valor : null,
+        measureBase: porMedida ? porMedida.base : null,
         at: latest.created_at,
         by: latest.created_by,
         previousUnitPrice: previous ? previous.price / (previous.qty > 0 ? previous.qty : 1) : null,
       });
     });
 
-    stores.sort((a, b) => a.unitPrice - b.unitPrice);
+    // Comparar por litro/quilo só é honesto se todo mundo informou o conteúdo na mesma
+    // base — não dá para pôr "R$/L" e "R$/kg" na mesma fila.
+    const bases = new Set(stores.map((s) => s.measureBase));
+    const porMedida = stores.every((s) => s.perMeasure != null) && bases.size === 1;
+    const base = porMedida ? (stores[0].measureBase as BaseMedida) : null;
+    const valor = (s: StorePrice) => (porMedida ? (s.perMeasure as number) : s.unitPrice);
+
+    stores.sort((a, b) => valor(a) - valor(b));
     const best = stores[0];
     const worst = stores[stores.length - 1];
 
@@ -90,8 +145,10 @@ export function resumirProdutos(prices: Price[]): ProductSummary[] {
       stores,
       best,
       worst,
-      savings: worst.unitPrice - best.unitPrice,
-      savingsPct: worst.unitPrice > 0 ? ((worst.unitPrice - best.unitPrice) / worst.unitPrice) * 100 : 0,
+      savings: valor(worst) - valor(best),
+      savingsPct: valor(worst) > 0 ? ((valor(worst) - valor(best)) / valor(worst)) * 100 : 0,
+      porMedida,
+      measureBase: base,
       records: ordered.length,
       lastAt: ordered[0].created_at,
     });

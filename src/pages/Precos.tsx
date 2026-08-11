@@ -10,7 +10,7 @@ import { api, ApiError } from '@/lib/api';
 import {
   compararMercados, formatarPreco, mercadosConhecidos, produtosConhecidos, resumirProdutos,
 } from '@/lib/precos';
-import { UNITS, type HouseState } from '@/lib/types';
+import { CONTENT_UNITS, UNITS, type ContentUnit, type HouseState } from '@/lib/types';
 
 type Props = {
   state: HouseState;
@@ -172,7 +172,12 @@ export default function Precos({ state, recarregar, onErro }: Props) {
                       </p>
                     </div>
                     <div className="shrink-0 text-right">
-                      <p className="font-bold text-emerald-700">{formatarPreco(produto.best.unitPrice)}</p>
+                      <p className="font-bold text-emerald-700">
+                        {formatarPreco(produto.porMedida ? (produto.best.perMeasure as number) : produto.best.unitPrice)}
+                        {produto.porMedida && (
+                          <span className="text-[11px] font-semibold text-emerald-600">/{produto.measureBase}</span>
+                        )}
+                      </p>
                       <p className="text-[11px] text-zinc-400 truncate max-w-[110px]">{produto.best.store}</p>
                     </div>
                     <ChevronDown
@@ -208,9 +213,17 @@ export default function Precos({ state, recarregar, onErro }: Props) {
                                     {formatarPreco(Math.abs(variacao))}
                                   </span>
                                 )}
-                                <span className="shrink-0 font-semibold text-zinc-900">
-                                  {formatarPreco(store.unitPrice)}
-                                  {store.qty !== 1 && <span className="text-[10px] font-normal text-zinc-400">/{store.unit}</span>}
+                                <span className="shrink-0 text-right">
+                                  <span className="block font-semibold text-zinc-900">
+                                    {formatarPreco(store.unitPrice)}
+                                    {store.qty !== 1 && <span className="text-[10px] font-normal text-zinc-400">/{store.unit}</span>}
+                                  </span>
+                                  {store.perMeasure != null && (
+                                    <span className="block text-[10px] text-emerald-700 font-semibold">
+                                      {formatarPreco(store.perMeasure)}/{store.measureBase}
+                                      <span className="font-normal text-zinc-400"> · {store.content}{store.contentUnit}</span>
+                                    </span>
+                                  )}
                                 </span>
                               </li>
                             );
@@ -218,8 +231,14 @@ export default function Precos({ state, recarregar, onErro }: Props) {
                         </ul>
                         {produto.stores.length > 1 && produto.savings > 0 && (
                           <p className="mt-2 text-xs text-emerald-700">
-                            Diferença de {formatarPreco(produto.savings)} ({produto.savingsPct.toFixed(0)}%) entre o
-                            mais barato e o mais caro.
+                            Diferença de {formatarPreco(produto.savings)}
+                            {produto.porMedida ? ` por ${produto.measureBase}` : ''} ({produto.savingsPct.toFixed(0)}%)
+                            entre o mais barato e o mais caro.
+                          </p>
+                        )}
+                        {!produto.porMedida && produto.stores.some((s) => s.perMeasure != null) && (
+                          <p className="mt-2 text-[11px] text-amber-700 bg-amber-50 rounded-lg px-2 py-1.5 leading-snug">
+                            Comparação pelo preço da embalagem: falta informar o conteúdo (ml/g) em algum mercado.
                           </p>
                         )}
                       </div>
@@ -234,6 +253,7 @@ export default function Precos({ state, recarregar, onErro }: Props) {
                               </span>
                               <span className="min-w-0 flex-1 break-words">
                                 {registro.store}
+                                {registro.content ? ` · ${registro.content}${registro.content_unit}` : ''}
                                 {registro.qty !== 1 && ` · ${registro.qty} ${registro.unit}`}
                                 {registro.created_by && ` · ${registro.created_by}`}
                               </span>
@@ -281,17 +301,31 @@ function DialogPreco({ mercados, produtos, onFechar, onSalvar }: {
   mercados: string[];
   produtos: string[];
   onFechar: () => void;
-  onSalvar: (dados: { product: string; store: string; price: number; qty: number; unit: string }) => void;
+  onSalvar: (dados: {
+    product: string; store: string; price: number; qty: number; unit: string;
+    content: number | null; content_unit: ContentUnit | null;
+  }) => void;
 }) {
   const [product, setProduct] = useState('');
   const [store, setStore] = useState(mercados[0] || '');
   const [price, setPrice] = useState('');
   const [qty, setQty] = useState('1');
   const [unit, setUnit] = useState('un');
+  const [content, setContent] = useState('');
+  const [contentUnit, setContentUnit] = useState<ContentUnit>('ml');
 
   const valor = parseFloat(price.replace(',', '.'));
   const quantidade = parseFloat(qty.replace(',', '.')) || 1;
+  const conteudo = parseFloat(content.replace(',', '.'));
+  const temConteudo = isFinite(conteudo) && conteudo > 0;
   const valido = product.trim() && store.trim() && isFinite(valor) && valor > 0;
+
+  // Prévia do preço por litro/quilo, para a conta aparecer antes de salvar.
+  const emBase = temConteudo
+    ? (contentUnit === 'ml' || contentUnit === 'g' ? conteudo / 1000 : conteudo) * quantidade
+    : 0;
+  const base = contentUnit === 'ml' || contentUnit === 'L' ? 'L' : 'kg';
+  const porMedida = temConteudo && emBase > 0 && isFinite(valor) && valor > 0 ? valor / emBase : null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
@@ -373,9 +407,38 @@ function DialogPreco({ mercados, produtos, onFechar, onSalvar }: {
             </div>
           </div>
 
-          {isFinite(valor) && valor > 0 && quantidade !== 1 && (
-            <p className="text-xs text-zinc-500 bg-zinc-50 rounded-lg px-3 py-2">
-              Sai a <strong>{formatarPreco(valor / quantidade)}</strong> por {unit}.
+          <div>
+            <label className="label" htmlFor="preco-conteudo">
+              Conteúdo da embalagem <span className="font-normal normal-case tracking-normal text-zinc-400">(opcional)</span>
+            </label>
+            <div className="flex gap-2">
+              <input
+                id="preco-conteudo"
+                className="input flex-1"
+                placeholder="Ex.: 900"
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+                inputMode="decimal"
+              />
+              <select
+                className="select w-24 shrink-0"
+                value={contentUnit}
+                onChange={(e) => setContentUnit(e.target.value as ContentUnit)}
+                aria-label="Unidade do conteúdo"
+              >
+                {CONTENT_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
+              </select>
+            </div>
+            <p className="mt-1 text-[11px] text-zinc-400">
+              Informe e o app compara por litro/quilo — é o que revela que 900 ml por R$ 10,00
+              sai mais caro que 1 L por R$ 10,50.
+            </p>
+          </div>
+
+          {(porMedida != null || (isFinite(valor) && valor > 0 && quantidade !== 1)) && (
+            <p className="text-xs text-zinc-600 bg-zinc-50 rounded-lg px-3 py-2 leading-relaxed">
+              {quantidade !== 1 && <>Sai a <strong>{formatarPreco(valor / quantidade)}</strong> por {unit}.<br /></>}
+              {porMedida != null && <>Dá <strong className="text-emerald-700">{formatarPreco(porMedida)} por {base}</strong>.</>}
             </p>
           )}
         </div>
@@ -389,6 +452,8 @@ function DialogPreco({ mercados, produtos, onFechar, onSalvar }: {
             price: valor,
             qty: quantidade,
             unit,
+            content: temConteudo ? conteudo : null,
+            content_unit: temConteudo ? contentUnit : null,
           })}
           className="mt-5 w-full py-3 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 disabled:opacity-40 transition-colors"
         >

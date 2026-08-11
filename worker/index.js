@@ -352,7 +352,10 @@ async function updateItem(itemId, body, member, db) {
     : positiveNumber(body.price, 0, 999999);
   const storeName = text(body.store, 40);
   if (done && priceValue && storeName) {
-    price = await insertPrice({ product: name, store: storeName, price: priceValue, qty, unit }, member, db);
+    price = await insertPrice({
+      product: name, store: storeName, price: priceValue, qty, unit,
+      content: body.content, content_unit: text(body.content_unit, 4),
+    }, member, db);
   }
 
   const item = await db.prepare('SELECT * FROM items WHERE id = ?').bind(itemId).first();
@@ -534,14 +537,22 @@ async function deleteAvoid(avoidId, member, db) {
 
 /* ---------------------------------------------------------------------- preços */
 
+// Unidades de conteúdo aceitas — são as que viram litro ou quilo na comparação.
+const CONTENT_UNITS = ['ml', 'L', 'g', 'kg'];
+
 async function insertPrice(data, member, db) {
   const priceId = id();
+  // Conteúdo é opcional e só entra em par: sem a unidade, o número não diz nada.
+  const contentUnit = CONTENT_UNITS.includes(data.content_unit) ? data.content_unit : null;
+  const content = contentUnit ? positiveNumber(data.content, 0, 100000) || null : null;
+
   await db.prepare(
-    `INSERT INTO prices (id, house_id, product, product_key, store, store_key, price, qty, unit, created_by, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO prices (id, house_id, product, product_key, store, store_key, price, qty, unit, content, content_unit, created_by, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).bind(
     priceId, member.house_id, data.product, normalizeKey(data.product),
-    data.store, normalizeKey(data.store), data.price, data.qty, data.unit, member.name, Date.now()
+    data.store, normalizeKey(data.store), data.price, data.qty, data.unit,
+    content, content ? contentUnit : null, member.name, Date.now()
   ).run();
   return db.prepare('SELECT * FROM prices WHERE id = ?').bind(priceId).first();
 }
@@ -565,6 +576,8 @@ async function createPrice(body, member, db) {
     product, store, price,
     qty: positiveNumber(body.qty, 1, 9999),
     unit: text(body.unit, 10) || 'un',
+    content: body.content,
+    content_unit: text(body.content_unit, 4),
   }, member, db);
 
   return json({ price: row }, 201);

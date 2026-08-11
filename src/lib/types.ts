@@ -53,8 +53,13 @@ export type Price = {
   store: string;
   store_key: string;
   price: number;
+  /** Quantas embalagens foram compradas por esse preço. */
   qty: number;
   unit: string;
+  /** Quanto vem na embalagem (900, 1, 500...). Opcional. */
+  content: number | null;
+  /** Unidade do conteúdo — é o que permite o preço por litro/quilo. */
+  content_unit: ContentUnit | null;
   created_by: string | null;
   created_at: number;
 };
@@ -100,6 +105,10 @@ export const REPEAT_LABELS: Record<RepeatKind, string> = {
 
 // Unidades comuns de supermercado — usadas nos selects de item e de preço.
 export const UNITS = ['un', 'kg', 'g', 'L', 'ml', 'pct', 'cx', 'dz'];
+
+// Unidades de conteúdo da embalagem: as que viram litro ou quilo na comparação.
+export type ContentUnit = 'ml' | 'L' | 'g' | 'kg';
+export const CONTENT_UNITS: ContentUnit[] = ['ml', 'L', 'g', 'kg'];
 
 export const CATEGORIES = [
   'Hortifruti',
