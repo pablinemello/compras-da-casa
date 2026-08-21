@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<title>Laços Que Prendem, Amor Que Liberta</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&family=Lora:ital,wght@0,400;0,500;0,600;1,400&display=swap');
+
+  :root{
+    --ink:#2b2420;
+    --ink-soft:#5a4f47;
+    --paper:#faf6f0;
+    --paper-alt:#f1e9de;
+    --wine:#7a2e3a;
+    --wine-deep:#5c1f29;
+    --gold:#b98a3d;
+    --gold-soft:#e4c98f;
+    --rule:#d8c7ae;
+  }
+
+  *{ box-sizing:border-box; }
+
+  html,body{
+    margin:0; padding:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Lora', Georgia, serif;
+    font-size:12.3pt;
+    line-height:1.68;
+  }
+
+  h1,h2,h3,h4{
+    font-family:'Playfair Display', Georgia, serif;
+    color:var(--wine-deep);
+    line-height:1.22;
+    margin:0 0 0.5em 0;
+  }
+
+  .page{
+    width:100%;
+    min-height:100vh;
+    padding: 20mm 20mm;
+    position:relative;
+    page-break-after:always;
+  }
+  .page:last-child{ page-break-after:auto; }
+
+  /* ---------- CAPA ---------- */
+  .cover{
+    background:
+      radial-gradient(circle at 20% 15%, rgba(185,138,61,0.22), transparent 45%),
+      radial-gradient(circle at 85% 80%, rgba(122,46,58,0.28), transparent 50%),
+      linear-gradient(160deg, var(--wine-deep) 0%, var(--wine) 55%, #451821 100%);
+    color:#f6ece0;
+    display:flex;
+    flex-direction:column;
+    justify-content:space-between;
+    padding:24mm 18mm;
+  }
+  .cover .eyebrow{
+    font-family:'Lora',serif;
+    letter-spacing:3px;
+    text-transform:uppercase;
+    font-size:10.5pt;
+    color:var(--gold-soft);
+    border:1px solid rgba(228,201,143,0.55);
+    display:inline-block;
+    padding:6px 16px;
+    border-radius:999px;
+  }
+  .cover h1{
+    color:#fbf4e9;
+    font-size:40pt;
+    margin-top:26mm;
+    max-width:88%;
+  }
+  .cover .subtitle{
+    font-style:italic;
+    font-size:14.5pt;
+    color:var(--gold-soft);
+    margin-top:6mm;
+    max-width:80%;
+    line-height:1.5;
+  }
+  .cover .ornament{
+    width:70px; height:2px; background:var(--gold);
+    margin:10mm 0 6mm 0;
+  }
+  .cover .footer-cover{
+    display:flex; justify-content:space-between; align-items:flex-end;
+    border-top:1px solid rgba(228,201,143,0.35);
+    padding-top:6mm;
+  }
+  .cover .footer-cover span{ font-size:10pt; letter-spacing:1.5px; text-transform:uppercase; color:var(--gold-soft); }
+
+  /* ---------- PÁGINAS DE ABERTURA ---------- */
+  .title-page{ display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; }
+  .title-page h2{ font-size:22pt; color:var(--wine-deep); }
+  .title-page .verse{
+    font-style:italic; color:var(--ink-soft); max-width:70%; margin-top:10mm; font-size:12.5pt; line-height:1.7;
+  }
+  .title-page .verse strong{ display:block; margin-top:4mm; font-style:normal; color:var(--wine); letter-spacing:0.5px; }
+
+  .disclaimer{
+    font-size:10.3pt; color:var(--ink-soft); line-height:1.6; margin-top:auto; border-top:1px solid var(--rule); padding-top:6mm;
+  }
+
+  /* ---------- SUMÁRIO ---------- */
+  .toc h2{ font-size:24pt; margin-bottom:10mm; }
+  .toc ol{ list-style:none; margin:0; padding:0; counter-reset: chapter; }
+  .toc li{
+    counter-increment: chapter;
+    display:flex; align-items:baseline; gap:8px;
+    padding:5mm 0; border-bottom:1px dotted var(--rule);
+    font-size:12.5pt;
+  }
+  .toc li .num{ font-family:'Playfair Display',serif; color:var(--gold); font-weight:700; min-width:9mm; }
+  .toc li .label{ flex:1; }
+
+  /* ---------- CAPÍTULOS ---------- */
+  .chapter-head{
+    display:flex; align-items:center; gap:6mm; margin-bottom:12mm;
+  }
+  .chapter-head .chap-num{
+    font-family:'Playfair Display',serif;
+    font-size:34pt; font-weight:800; color:var(--gold);
+    line-height:1;
+  }
+  .chapter-head .chap-title h2{
+    font-size:23pt; margin:0;
+  }
+  .chapter-head .rule{
+    height:1px; background:var(--rule); flex:1; margin-top:4mm;
+  }
+
+  p{ margin:0 0 3.2mm 0; text-align:justify; hyphens:auto; }
+  .lede{ font-size:13.4pt; color:var(--wine-deep); font-style:italic; margin-bottom:6mm; }
+
+  .pullquote{
+    border-left:3px solid var(--gold);
+    background:var(--paper-alt);
+    padding:5mm 7mm;
+    margin:6mm 0;
+    font-style:italic;
+    color:var(--wine-deep);
+    font-size:12.8pt;
+  }
+
+  .verse-box{
+    background:var(--paper-alt);
+    border:1px solid var(--rule);
+    border-radius:4px;
+    padding:5mm 7mm;
+    margin:6mm 0;
+    font-style:italic;
+    color:var(--ink-soft);
+  }
+  .verse-box .ref{ display:block; margin-top:2mm; font-style:normal; font-size:10.5pt; letter-spacing:0.5px; color:var(--wine); text-transform:uppercase; }
+
+  .signal-list{ margin:5mm 0; padding:0; list-style:none; }
+  .signal-list li{
+    position:relative; padding-left:9mm; margin-bottom:3.4mm;
+  }
+  .signal-list li::before{
+    content:"✦"; position:absolute; left:0; top:0; color:var(--gold); font-size:11pt;
+  }
+
+  .step-card{
+    margin:6mm 0; padding:5mm 6mm;
+    border:1px solid var(--rule);
+    border-radius:6px;
+    background:#fffdf9;
+  }
+  .step-card .step-title{
+    font-family:'Playfair Display',serif;
+    color:var(--wine-deep);
+    font-size:14pt; font-weight:700;
+    display:flex; align-items:center; gap:4mm;
+    margin-bottom:2mm;
+  }
+  .step-card .step-title .n{
+    display:inline-flex; align-items:center; justify-content:center;
+    width:9mm; height:9mm; border-radius:50%;
+    background:var(--wine-deep); color:#fbf4e9; font-size:11pt;
+    font-family:'Lora',serif; font-weight:600;
+    flex-shrink:0;
+  }
+
+  .prayer{
+    background: linear-gradient(180deg, #fffaf2, #f6ecdd);
+    border:1px solid var(--gold-soft);
+    border-radius:8px;
+    padding:7mm 8mm;
+    margin:6mm 0;
+  }
+  .prayer .prayer-title{
+    font-family:'Playfair Display',serif;
+    color:var(--wine-deep); font-size:13pt; font-weight:700;
+    margin-bottom:3mm;
+    display:flex; align-items:center; gap:3mm;
+  }
+  .prayer p{ font-style:italic; color:#4a3a2a; }
+
+  .checklist{ list-style:none; margin:5mm 0; padding:0; }
+  .checklist li{
+    position:relative; padding-left:9mm; margin-bottom:3mm;
+  }
+  .checklist li::before{
+    content:""; position:absolute; left:0; top:0.6mm;
+    width:5mm; height:5mm; border:1.4px solid var(--wine); border-radius:2px;
+  }
+
+  .page-footer{
+    position:absolute; bottom:10mm; left:20mm; right:20mm;
+    display:flex; justify-content:space-between;
+    font-size:9pt; color:var(--ink-soft); letter-spacing:0.5px;
+    border-top:1px solid var(--rule); padding-top:2.5mm;
+  }
+
+  .closing{
+    display:flex; flex-direction:column; justify-content:center; height:100%;
+  }
+  .closing h2{ font-size:26pt; }
+  .closing .signoff{ margin-top:10mm; font-style:italic; color:var(--wine-deep); }
+
+  .cta-box{
+    margin-top:8mm; background:var(--wine-deep); color:#fbf4e9; padding:7mm 8mm; border-radius:8px;
+  }
+  .cta-box h3{ color:var(--gold-soft); font-size:14.5pt; margin-bottom:2mm; }
+  .cta-box p{ color:#f1e6d8; margin-bottom:0; }
+
+  small.note{ color:var(--ink-soft); font-size:9.6pt; }
+</style>
+</head>
+<body>
+
+<!-- CAPA -->
+<section class="page cover">
+  <div>
+    <span class="eyebrow">Um caminho de volta pra você</span>
+    <h1>Laços Que Prendem,<br>Amor Que Liberta</h1>
+    <div class="ornament"></div>
+    <p class="subtitle">O que acontece espiritualmente quando você se entrega a quem não é seu — e o passo a passo bíblico pra romper o laço, curar o coração e recomeçar limpa diante de Deus.</p>
+  </div>
+  <div class="footer-cover">
+    <span>Ebook devocional</span>
+    <span>Para quem decidiu sair disso de vez</span>
+  </div>
+</section>
+
+<!-- PÁGINA DE ROSTO -->
+<section class="page title-page">
+  <h2>Antes de começar</h2>
+  <p class="verse">Este livro não foi escrito pra te condenar. Foi escrito porque alguém que te ama — Deus, antes de mim — quer você livre, inteira e em paz. Se você chegou até aqui, já é sinal de que o Espírito Santo está te chamando pra fora do lugar onde você está presa.</p>
+  <p class="verse"><strong>Leia sem pressa. Grife. Ore em voz alta. Isso aqui é processo, não fórmula mágica.</strong></p>
+  <div class="disclaimer">
+    Este material tem finalidade devocional e de aconselhamento espiritual, baseado em princípios bíblicos. Ele não substitui acompanhamento pastoral, terapia ou tratamento psicológico/psiquiátrico quando houver quadros de trauma, abuso, compulsão sexual ou dependência que exijam cuidado profissional — buscar ajuda humana também é espiritual, não é falta de fé.
+  </div>
+</section>
+
+<!-- SUMÁRIO -->
+<section class="page toc">
+  <h2>Sumário</h2>
+  <ol>
+    <li><span class="num">01</span><span class="label">Introdução — Por que isso viralizou (e por que dói tanto)</span></li>
+    <li><span class="num">02</span><span class="label">"Uma só carne": o que a Bíblia realmente quer dizer</span></li>
+    <li><span class="num">03</span><span class="label">Os sinais de que você está presa a um laço</span></li>
+    <li><span class="num">04</span><span class="label">Corpo saciado, alma drenada: o preço que ninguém te mostra</span></li>
+    <li><span class="num">05</span><span class="label">Culpa não é o objetivo — liberdade é</span></li>
+    <li><span class="num">06</span><span class="label">O sangue de Jesus e o poder de romper pactos</span></li>
+    <li><span class="num">07</span><span class="label">O passo a passo: 7 movimentos pra romper o laço</span></li>
+    <li><span class="num">08</span><span class="label">Orações e declarações de rompimento</span></li>
+    <li><span class="num">09</span><span class="label">Como não voltar: limites, identidade e espera</span></li>
+    <li><span class="num">10</span><span class="label">Restauração: histórias de quem foi refeita</span></li>
+    <li><span class="num">11</span><span class="label">Plano de 21 dias para recomeçar</span></li>
+    <li><span class="num">12</span><span class="label">Palavra final — e o próximo passo</span></li>
+  </ol>
+</section>
+
+<!-- CAP 1 -->
+<section class="page">
+  <div class="chapter-head">
+    <div class="chap-num">01</div>
+    <div class="chap-title"><h2>Por que isso viralizou<br>(e por que dói tanto)</h2></div>
+  </div>
+  <p class="lede">Você não é a única que leu aquele texto e sentiu o estômago revirar.</p>
+  <p>Milhares de mulheres pararam de rolar o feed no meio da madrugada porque uma frase acertou um lugar que elas não sabiam nem que estava aberto: <em>"você entrega acesso à sua vida pra alguém que não assumiu responsabilidade nenhuma por você diante de Deus."</em></p>
+  <p>Isso dói porque é verdade. E verdade incomoda antes de libertar.</p>
+  <p>Você provavelmente já sentiu, mesmo sem saber nomear: aquele vazio depois do prazer. Aquela vontade de voltar pra alguém que te faz mal, mesmo sabendo que faz mal. Aquele cansaço espiritual que não tem explicação física. Aquela dificuldade de orar, de se sentir "limpa" pra chegar perto de Deus.</p>
+  <div class="pullquote">Não é fraqueza de caráter. Não é "falta de força de vontade". É um mecanismo espiritual real, descrito na Bíblia há mais de dois mil anos — e que a ciência do apego e do vínculo emocional, sem saber, vem confirmando com outras palavras.</div>
+  <p>Este ebook existe pra fazer o que uma legenda de rede social nunca teria espaço pra fazer: te levar do "eu me identifiquei" até o "eu fui livre de verdade". Passo a passo. Sem pressa. Sem julgamento.</p>
+  <p>Se você leu o post e lembrou de um nome — ou de vários — não feche esta página. Continue. É exatamente por isso que você está aqui.</p>
+  <div class="page-footer"><span>Laços Que Prendem, Amor Que Liberta</span><span>Capítulo 1</span></div>
+</section>
+
+<!-- CAP 2 -->
+<section class="page">
+  <div class="chapter-head">
+    <div class="chap-num">02</div>
+    <div class="chap-title"><h2>"Uma só carne": o que a<br>Bíblia realmente quer dizer</h2></div>
+  </div>
+  <p class="lede">Sexo nunca foi só corpo — desde o princípio.</p>
+  <p>Lá em Gênesis, quando Deus projeta o casamento, Ele usa uma expressão que a gente lê rápido demais:</p>
+  <div class="verse-box">"Por isso deixará o homem pai e mãe, e se unirá à sua mulher, e serão uma só carne."<span class="ref">Gênesis 2:24</span></div>
+  <p>"Uma só carne" não é metáfora poética pra dizer "ficaram próximos". No hebraico original, a ideia é de fusão, de duas identidades se tornando uma unidade só. Deus desenhou o ato sexual como um <strong>selo de aliança</strong> — o corpo confirmando, fisicamente, um pacto que já existia diante d'Ele.</p>
+  <p>Paulo, no Novo Testamento, pega essa mesma expressão e faz um alerta direto:</p>
+  <div class="verse-box">"Não sabeis que o que se une à prostituta é um corpo com ela? Porque serão, diz Ele, dois numa carne. Mas o que se une ao Senhor é um espírito com Ele."<span class="ref">1 Coríntios 6:16-17</span></div>
+  <p>Repare: Paulo não está falando de um relacionamento sério, casado. Ele está falando de um encontro qualquer — e mesmo assim diz que "serão uma carne". Ou seja: <strong>a união espiritual acontece independente de rótulo, de sentimento, de "ser sério ou não".</strong> O corpo faz o pacto sozinho, quer a mente autorize ou não.</p>
+  <p>É por isso que dá pra "amar" alguém que mal conhece você, ou continuar presa a alguém que já te machucou várias vezes. O vínculo não nasceu do tempo de convivência — nasceu da união.</p>
+  <div class="pullquote">Isso não é sobre te fazer sentir suja. É sobre te mostrar que o que você sente não é loucura, nem fraqueza — é a consequência real de um mecanismo espiritual verdadeiro. E o que é real pode ser desfeito de forma real também.</div>
+  <div class="page-footer"><span>Laços Que Prendem, Amor Que Liberta</span><span>Capítulo 2</span></div>
+</section>
+
+<!-- CAP 3 -->
+<section class="page">
+  <div class="chapter-head">
+    <div class="chap-num">03</div>
+    <div class="chap-title"><h2>Os sinais de que você<br>está presa a um laço</h2></div>
+  </div>
+  <p class="lede">Antes de romper, é preciso reconhecer.</p>
+  <p>Um laço espiritual (também chamado de "laço da alma") raramente se anuncia como algo espiritual. Ele se disfarça de rotina emocional. Veja se você se reconhece em algum destes pontos:</p>
+  <ul class="signal-list">
+    <li>Você continua pensando/voltando pra alguém que <strong>nem é tão especial assim</strong> — e não entende por quê.</li>
+    <li>Depois do encontro, vem uma <strong>tristeza sem motivo aparente</strong>, um vazio que o próprio prazer não explica.</li>
+    <li>Você começou a sentir <strong>emoções que não são suas</strong>: ansiedade súbita, irritação, desânimo, pensamentos de autossabotagem — muitas vezes logo depois de estar com essa pessoa.</li>
+    <li>Existe <strong>dificuldade real de orar, de ler a Bíblia, de sentir a presença de Deus</strong> como antes.</li>
+    <li>Você já tentou terminar várias vezes e <strong>sempre volta</strong>, mesmo prometendo a si mesma que não voltaria.</li>
+    <li>Aparecem <strong>sonhos perturbadores</strong>, insônia ou um peso físico que você não sabe explicar.</li>
+    <li>Você sente que <strong>"entregou uma parte de si"</strong> e não sabe como pegar de volta.</li>
+    <li>Ciúme, comparação e obsessão por essa pessoa (ou pelo que ela faz, com quem ela está) tomam um espaço desproporcional na sua mente.</li>
+  </ul>
+  <p>Se você se identificou com três ou mais desses pontos, não é coincidência, e não é "drama". É um laço real, e ele tem solução real — que vamos construir juntas até o fim deste ebook.</p>
+  <div class="page-footer"><span>Laços Que Prendem, Amor Que Liberta</span><span>Capítulo 3</span></div>
+</section>
+
+<!-- CAP 4 -->
+<section class="page">
+  <div class="chapter-head">
+    <div class="chap-num">04</div>
+    <div class="chap-title"><h2>Corpo saciado, alma drenada:<br>o preço que ninguém te mostra</h2></div>
+  </div>
+  <p class="lede">O mundo vende sexo como conquista. Deus avisa que, fora da aliança, ele cobra.</p>
+  <p>Ninguém posta nos stories o dia seguinte: aquela sensação de esvaziamento, a dificuldade de olhar no espelho, a vergonha que aparece do nada no meio do trabalho. Ninguém fala do ciclo: usar sensação pra preencher um vazio, e o vazio voltar maior.</p>
+  <p>A Escritura descreve esse ciclo com uma clareza incômoda:</p>
+  <div class="verse-box">"Fugi da prostituição. Todo pecado que o homem comete é fora do corpo, mas o que se prostitui peca contra o seu próprio corpo."<span class="ref">1 Coríntios 6:18</span></div>
+  <p>Isso explica por que o dano de uma relação sexual fora da aliança não fica "só" na memória — ele se instala no corpo, na emoção, na capacidade de confiar, na relação com Deus. Três frentes, um só golpe:</p>
+  <div class="step-card">
+    <div class="step-title"><span class="n">1</span> Corpo</div>
+    <p>Vicia em sensação e dopamina. Cada novo encontro pede mais intensidade pra entregar o mesmo alívio — é o mesmo mecanismo neurológico de outras compulsões.</p>
+  </div>
+  <div class="step-card">
+    <div class="step-title"><span class="n">2</span> Alma (mente, vontade e emoções)</div>
+    <p>Fica presa em ciclos de esperança e decepção com pessoas que não assumiram compromisso nenhum. A autoestima vira refém da atenção de quem não te escolheu de verdade.</p>
+  </div>
+  <div class="step-card">
+    <div class="step-title"><span class="n">3</span> Espírito</div>
+    <p>Se afasta da intimidade com Deus. A oração fica mecânica, a culpa cresce, e o inimigo usa exatamente essa distância pra sussurrar que você "não merece mais voltar".</p>
+  </div>
+  <p>É esse o "caos" que a legenda do post citava: corpo viciado, coração preso, espírito longe. Mas repare — <strong>nomear o problema com precisão já é o primeiro passo pra desmontá-lo.</strong> Você não está mais lutando contra uma sombra sem nome.</p>
+  <div class="page-footer"><span>Laços Que Prendem, Amor Que Liberta</span><span>Capítulo 4</span></div>
+</section>
+
+<!-- CAP 5 -->
+<section class="page">
+  <div class="chapter-head">
+    <div class="chap-num">05</div>
+    <div class="chap-title"><h2>Culpa não é o objetivo —<br>liberdade é</h2></div>
+  </div>
+  <p class="lede">Existe uma diferença enorme entre convicção e condenação. Uma vem de Deus, a outra não.</p>
+  <p>A convicção do Espírito Santo dói, mas aponta pra frente: ela te mostra o problema e já te empurra em direção à graça. A condenação só dói, e te tranca no passado, repetindo que você "é isso" pra sempre.</p>
+  <div class="verse-box">"Agora, pois, já nenhuma condenação há para os que estão em Cristo Jesus."<span class="ref">Romanos 8:1</span></div>
+  <p>Se ao ler os capítulos anteriores você sentiu um peso de vergonha te dizendo "você é suja demais, Deus não te quer mais perto" — <strong>essa voz não é de Deus.</strong> É a estratégia mais antiga do inimigo: usar a verdade sobre o pecado pra te afastar do único Que pode te limpar dele.</p>
+  <p>Lembra da mulher encontrada em adultério, levada até Jesus pra ser apedrejada?</p>
+  <div class="verse-box">"Ninguém te condenou? [...] Nem eu te condeno; vai-te, e não peques mais."<span class="ref">João 8:10-11</span></div>
+  <p>Jesus não minimizou o pecado dela — Ele disse "não peques mais". Mas Ele também não a humilhou, não a expôs, não a descartou. Ele ofereceu, na mesma frase, verdade e recomeço.</p>
+  <div class="pullquote">Este ebook não existe pra te fazer sentir mais culpada do que você já se sente sozinha, às 2h da manhã, olhando pro teto. Existe pra te mostrar a saída — que sempre existiu, e que tem nome: arrependimento, não vergonha.</div>
+  <div class="page-footer"><span>Laços Que Prendem, Amor Que Liberta</span><span>Capítulo 5</span></div>
+</section>
+
+<!-- CAP 6 -->
+<section class="page">
+  <div class="chapter-head">
+    <div class="chap-num">06</div>
+    <div class="chap-title"><h2>O sangue de Jesus e o<br>poder de romper pactos</h2></div>
+  </div>
+  <p class="lede">Nenhuma cama é profunda demais pro sangue de Jesus não alcançar.</p>
+  <p>No Antigo Testamento, um pacto só podia ser desfeito por sangue — era assim que uma aliança nascia e era assim que, em certos casos, ela podia ser encerrada diante de Deus. Quando Jesus morre na cruz, Ele não está apenas "pagando pelo pecado" no sentido abstrato: Ele está <strong>rompendo, com Seu próprio sangue, todo pacto ilegítimo que você já fez</strong> — inclusive os que seu corpo fez sem sua mente autorizar totalmente.</p>
+  <div class="verse-box">"E o sangue de Jesus Cristo, seu Filho, nos purifica de todo pecado."<span class="ref">1 João 1:7</span></div>
+  <div class="verse-box">"Tendo riscado a cédula que era contra nós, nas suas ordenanças, a qual de alguma sorte nos era contrária, e a tirou do meio de nós, cravando-a na cruz."<span class="ref">Colossenses 2:14</span></div>
+  <p>"Cédula" aqui é literalmente um documento de dívida, um contrato. Paulo está dizendo: <strong>Jesus pregou na cruz os contratos que te acusavam</strong> — inclusive os pactos que você fez sem saber que estava fazendo um pacto.</p>
+  <p>Isso muda tudo na prática: romper um laço espiritual não depende da sua força de vontade, da sua capacidade de "não pensar mais nele", ou de quantos dias você aguenta sem procurar. Depende de <strong>autoridade espiritual usada em nome de Jesus</strong>, apoiada em arrependimento verdadeiro. É isso que vamos fazer no próximo capítulo — de forma prática, passo a passo.</p>
+  <div class="page-footer"><span>Laços Que Prendem, Amor Que Liberta</span><span>Capítulo 6</span></div>
+</section>
+
+<!-- CAP 7 -->
+<section class="page">
+  <div class="chapter-head">
+    <div class="chap-num">07</div>
+    <div class="chap-title"><h2>O passo a passo: 7 movimentos<br>pra romper o laço</h2></div>
+  </div>
+  <p class="lede">Isso não é uma oração mágica de trinta segundos. É um processo — e cada passo importa.</p>
+
+  <div class="step-card">
+    <div class="step-title"><span class="n">1</span> Nomeie, sem esconder de você mesma</div>
+    <p>Escreva num papel (não só na cabeça) o nome da pessoa ou das pessoas com quem você se envolveu fora da aliança de Deus. Enfrentar em silêncio mantém o laço na sombra; nomear traz à luz — e "tudo o que se manifesta é luz" (Efésios 5:13).</p>
+  </div>
+
+  <div class="step-card">
+    <div class="step-title"><span class="n">2</span> Confissão — não pra Deus se informar, mas pra você se render</div>
+    <p>Fale em voz alta, sozinha, com Deus: o que aconteceu, sem minimizar e sem se torturar. "Senhor, eu me uni a [nome/situação] fora da Tua aliança. Reconheço que isso abriu porta na minha vida." Confissão não é auto-humilhação — é honestidade que destrava a graça (1 João 1:9).</p>
+  </div>
+
+  <div class="step-card">
+    <div class="step-title"><span class="n">3</span> Arrependimento — mudança de direção, não só remorso</div>
+    <p>Remorso lamenta o passado. Arrependimento decide o futuro. Diga em voz alta que você está escolhendo, agora, um caminho diferente — não porque é fácil, mas porque você quer pertencer inteira a Deus antes de pertencer a alguém.</p>
+  </div>
+
+  <div class="step-card">
+    <div class="step-title"><span class="n">4</span> Renúncia — o corte espiritual explícito</div>
+    <p>Aqui está o ponto que a maioria pula: você precisa <strong>verbalmente renunciar</strong> o laço, um por um, pelo nome. Não é xingar a pessoa nem desejar mal a ela — é declarar, diante de Deus, que você não aceita mais aquela união como parte da sua identidade. Isso vem detalhado no Capítulo 8, com a oração completa.</p>
+  </div>
+
+  <div class="step-card">
+    <div class="step-title"><span class="n">5</span> Perdão — a si mesma e à outra pessoa</div>
+    <p>Enquanto você guarda raiva de si mesma ("como eu fui burra", "eu devia ter percebido") ou da outra pessoa, você mantém uma corda amarrada nos dois lados. Perdoar não é dizer que estava certo — é te soltar do papel de vítima presa a quem te machucou, e te devolver o comando da sua própria história.</p>
+  </div>
+
+  <div class="step-card">
+    <div class="step-title"><span class="n">6</span> Devolução simbólica</div>
+    <p>Fisicamente, isso pode significar: apagar fotos e conversas antigas, devolver ou descartar objetos ligados à relação, deletar contato, sair de perfis que você fica checando. Não é "frescura" — é fechar as portas físicas que mantêm a porta espiritual entreaberta.</p>
+  </div>
+
+  <div class="step-card">
+    <div class="step-title"><span class="n">7</span> Preenchimento — o vazio não pode ficar vazio</div>
+    <p>Jesus alerta que uma casa "varrida e ornamentada", mas vazia, atrai coisa pior de volta (Mateus 12:43-45). Depois de romper, você precisa <strong>encher</strong> o espaço: Palavra, oração, comunidade de fé, um propósito prático pro seu tempo e sua atenção. Os próximos capítulos te ajudam com isso.</p>
+  </div>
+
+  <div class="page-footer"><span>Laços Que Prendem, Amor Que Liberta</span><span>Capítulo 7</span></div>
+</section>
+
+<!-- CAP 8 -->
+<section class="page">
+  <div class="chapter-head">
+    <div class="chap-num">08</div>
+    <div class="chap-title"><h2>Orações e declarações<br>de rompimento</h2></div>
+  </div>
+  <p class="lede">Ore isso em voz alta. Palavra falada tem peso espiritual — não porque a fórmula é mágica, mas porque declarar é um ato de fé e de posição.</p>
+
+  <div class="prayer">
+    <div class="prayer-title">✦ Oração de confissão e arrependimento</div>
+    <p>"Pai, eu venho diante de Ti sem me esconder. Reconheço que me uni sexualmente a [nome ou 'pessoas'] fora da aliança que Tu desenhaste, e que isso abriu porta pra confusão, peso e distância de Ti na minha vida. Eu me arrependo — não só sinto pena, eu decido mudar de direção agora. Obrigada porque, em Cristo, não há condenação pra mim. Recebo o Teu perdão e escolho também me perdoar."</p>
+  </div>
+
+  <div class="prayer">
+    <div class="prayer-title">✦ Oração de renúncia e rompimento do laço</div>
+    <p>"Em nome de Jesus, eu renuncio a toda união de alma e de espírito que fiz com [nome da pessoa], fora da vontade e da aliança de Deus. Eu quebro, pelo sangue de Jesus Cristo derramado na cruz, todo pacto, toda ligação, todo laço formado nesse relacionamento. Devolvo a essa pessoa tudo o que é dela — suas emoções, seus pesos, seus vícios, sua confusão — e retomo tudo o que é meu: minha paz, minha atenção, minha energia, minha identidade em Cristo. Declaro que eu pertenço ao Senhor, e a mais ninguém que não tenha assumido responsabilidade por mim diante d'Ele."</p>
+  </div>
+
+  <div class="prayer">
+    <div class="prayer-title">✦ Oração de limpeza e preenchimento</div>
+    <p>"Espírito Santo, limpa minha mente das lembranças que ainda me prendem, minhas emoções do vício em sensação, meu corpo de toda marca desse tempo. Onde havia vazio, eu Te convido a habitar. Enche esse espaço com a Tua presença, pra que eu não volte a preencher com a mesma coisa que me esvaziou. Em nome de Jesus, amém."</p>
+  </div>
+
+  <div class="pullquote">Se durante essas orações vier choro, alívio, ou até resistência interna pra falar em voz alta — é normal. É o próprio sinal de que algo real está sendo tocado. Continue.</div>
+  <div class="page-footer"><span>Laços Que Prendem, Amor Que Liberta</span><span>Capítulo 8</span></div>
+</section>
+
+<!-- CAP 9 -->
+<section class="page">
+  <div class="chapter-head">
+    <div class="chap-num">09</div>
+    <div class="chap-title"><h2>Como não voltar: limites,<br>identidade e espera</h2></div>
+  </div>
+  <p class="lede">Romper o laço é o milagre. Não recriar outro igual é a maturidade.</p>
+  <p>Muita mulher rompe um laço, sente alívio real — e três meses depois está presa em outro parecido, só trocando o nome. Isso acontece quando a raiz não foi tratada: a busca por validação, o medo de ficar sozinha, a crença de que "amor é isso mesmo, dói".</p>
+  <div class="step-card">
+    <div class="step-title"><span class="n">1</span> Corte o contato de verdade</div>
+    <p>Bloquear não é fraqueza nem drama — é sabedoria. "Aparta-te" (Provérbios) é uma instrução prática, não só espiritual. Se o contato continua "só de vez em quando", o laço nunca fecha de verdade.</p>
+  </div>
+  <div class="step-card">
+    <div class="step-title"><span class="n">2</span> Reconstrua sua identidade em Cristo, não em relacionamento</div>
+    <p>Enquanto seu valor depende de "alguém me querer", você fica vulnerável a qualquer atenção, boa ou ruim. Sua identidade primeiro precisa estar segura em quem Deus diz que você é: amada, filha, completa — independente de estar em um relacionamento ou não.</p>
+  </div>
+  <div class="step-card">
+    <div class="step-title"><span class="n">3</span> Estabeleça limites antes da próxima pessoa aparecer</div>
+    <p>Decida agora, com a cabeça fria, o que você não vai mais negociar: sexo antes do compromisso público e claro diante de Deus, ficar disponível pra quem some e reaparece, aceitar migalhas de atenção. Limite decidido antes do calor do momento é limite que se sustenta.</p>
+  </div>
+  <div class="step-card">
+    <div class="step-title"><span class="n">4</span> Aprenda a esperar sem se ausentar de Deus</div>
+    <p>Esperar a aliança certa não é ficar "trancada" — é viver plena enquanto espera: propósito, comunidade, alegria real. A espera vazia é o que empurra de volta pro ciclo antigo. A espera preenchida é sustentável.</p>
+  </div>
+  <div class="page-footer"><span>Laços Que Prendem, Amor Que Liberta</span><span>Capítulo 9</span></div>
+</section>
+
+<!-- CAP 10 -->
+<section class="page">
+  <div class="chapter-head">
+    <div class="chap-num">10</div>
+    <div class="chap-title"><h2>Restauração: histórias<br>de quem foi refeita</h2></div>
+  </div>
+  <p class="lede">Você não é a primeira mulher que a Bíblia trata com essa história — e nenhuma delas terminou na vergonha.</p>
+  <div class="verse-box">A mulher samaritana, no poço, já tinha tido cinco maridos e vivia com um homem que não era seu. Jesus não a evitou por isso — foi até ela de propósito, ofereceu "água viva", e ela se tornou a primeira evangelista da própria cidade.<span class="ref">João 4</span></div>
+  <div class="verse-box">Raabe era prostituta em Jericó. Deus não só a poupou na destruição da cidade — ela entra na genealogia de Jesus, listada em Mateus 1, como bisavó do rei Davi.<span class="ref">Josué 2 · Mateus 1:5</span></div>
+  <div class="verse-box">A mulher pega em flagrante adultério, jogada aos pés de Jesus pra ser apedrejada, saiu de lá viva, perdoada e com uma instrução clara pra recomeçar.<span class="ref">João 8</span></div>
+  <p>Repare no padrão: em nenhum desses casos Deus trocou a mulher por outra "mais pura". Ele restaurou a mesma mulher, com a mesma história, e a usou depois pra propósitos que ela nunca imaginaria enquanto estava presa no ciclo antigo.</p>
+  <div class="pullquote">Sua história não terminou no capítulo do laço. Esse é só o capítulo que Deus está usando pra te levar pro próximo — o da liberdade.</div>
+  <div class="page-footer"><span>Laços Que Prendem, Amor Que Liberta</span><span>Capítulo 10</span></div>
+</section>
+
+<!-- CAP 11 -->
+<section class="page">
+  <div class="chapter-head">
+    <div class="chap-num">11</div>
+    <div class="chap-title"><h2>Plano de 21 dias<br>para recomeçar</h2></div>
+  </div>
+  <p class="lede">Vinte e um dias não "fecham" o processo — mas criam o novo hábito que sustenta a liberdade que você acabou de receber.</p>
+  <div class="step-card">
+    <div class="step-title"><span class="n">1</span> Dias 1 a 7 — Rompimento</div>
+    <ul class="checklist">
+      <li>Faça as três orações do Capítulo 8, em voz alta, em um lugar tranquilo.</li>
+      <li>Bloqueie contatos e apague gatilhos visuais (fotos, conversas, perfis).</li>
+      <li>Escreva uma carta que você não vai enviar, colocando pra fora tudo que sente — depois destrua ou queime com segurança.</li>
+    </ul>
+  </div>
+  <div class="step-card">
+    <div class="step-title"><span class="n">2</span> Dias 8 a 14 — Preenchimento</div>
+    <ul class="checklist">
+      <li>Leia um Salmo por dia (comece pelo Salmo 51, sobre arrependimento, e o 139, sobre identidade).</li>
+      <li>Escreva 3 verdades que Deus diz sobre você, e leia em voz alta toda manhã.</li>
+      <li>Reconecte com uma comunidade de fé — célula, culto, um grupo de oração.</li>
+    </ul>
+  </div>
+  <div class="step-card">
+    <div class="step-title"><span class="n">3</span> Dias 15 a 21 — Consolidação</div>
+    <ul class="checklist">
+      <li>Escreva seus limites não negociáveis pro próximo relacionamento.</li>
+      <li>Identifique o que te levava ao ciclo antigo (solidão, validação, medo) e monte um plano prático pra essas horas de vulnerabilidade.</li>
+      <li>Agradeça — em oração e por escrito — pelo que já mudou nesses 21 dias, mesmo que pareça pouco.</li>
+    </ul>
+  </div>
+  <div class="page-footer"><span>Laços Que Prendem, Amor Que Liberta</span><span>Capítulo 11</span></div>
+</section>
+
+<!-- CAP 12 / ENCERRAMENTO -->
+<section class="page closing">
+  <div class="chapter-head">
+    <div class="chap-num">12</div>
+    <div class="chap-title"><h2>Palavra final</h2></div>
+  </div>
+  <p class="lede">Você chegou até o final. Isso já é fruto.</p>
+  <p>Muita gente lê o post viral, sente o soco no estômago e some. Você ficou. Leu cada capítulo, provavelmente chorou em algum, orou em outro. Isso não é coincidência — é o Espírito Santo terminando ali o trabalho que começou quando você parou de rolar o feed naquela noite.</p>
+  <div class="verse-box">"Se, pois, o Filho vos libertar, verdadeiramente sereis livres."<span class="ref">João 8:36</span></div>
+  <p class="signoff">Nenhuma cama, nenhuma noite, nenhum nome que você lembrou enquanto lia isso é grande demais pro sangue de Jesus não alcançar. A porta está aberta — e você acabou de atravessar o primeiro passo dela.</p>
+
+  <div class="cta-box">
+    <h3>Seu próximo passo</h3>
+    <p>Volte às orações do Capítulo 8 sempre que precisar — quantas vezes forem necessárias. Se durante essa leitura você sentiu que precisa de acompanhamento mais próximo, de conversa, de oração em conjunto, procure alguém de confiança da sua comunidade de fé pra caminhar com você. Você não precisa terminar essa jornada sozinha.</p>
+  </div>
+</section>
+
+</body>
+</html>
