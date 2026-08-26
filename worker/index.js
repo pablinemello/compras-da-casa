@@ -537,8 +537,9 @@ async function deleteAvoid(avoidId, member, db) {
 
 /* ---------------------------------------------------------------------- preços */
 
-// Unidades de conteúdo aceitas — são as que viram litro ou quilo na comparação.
-const CONTENT_UNITS = ['ml', 'L', 'g', 'kg'];
+// Unidades de conteúdo aceitas — viram litro, quilo ou unidade na comparação. "un"
+// cobre o que vem contado em vez de pesado: 30 ovos, 20 sacos, 12 rolos.
+const CONTENT_UNITS = ['ml', 'L', 'g', 'kg', 'un'];
 
 async function insertPrice(data, member, db) {
   const priceId = id();

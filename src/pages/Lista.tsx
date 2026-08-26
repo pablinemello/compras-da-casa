@@ -5,7 +5,9 @@
 import { useMemo, useState } from 'react';
 import { Ban, Check, Loader2, Pencil, Plus, ShoppingCart, Trash2, X } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
-import { chaveNormalizada, formatarPreco, mercadosConhecidos, resumirProdutos } from '@/lib/precos';
+import {
+  calcularPorMedida, chaveNormalizada, formatarPreco, mercadosConhecidos, NOME_DA_BASE, resumirProdutos,
+} from '@/lib/precos';
 import { vetoPara } from '@/lib/evitar';
 import { CATEGORIES, CONTENT_UNITS, UNITS, type ContentUnit, type HouseState, type Item } from '@/lib/types';
 
@@ -321,11 +323,7 @@ function DialogComprado({ item, mercados, onFechar, onConfirmar }: {
 
   const medida = parseFloat(conteudo.replace(',', '.'));
   const temMedida = isFinite(medida) && medida > 0;
-  const emBase = temMedida
-    ? (unidadeConteudo === 'ml' || unidadeConteudo === 'g' ? medida / 1000 : medida) * (item.qty > 0 ? item.qty : 1)
-    : 0;
-  const base = unidadeConteudo === 'ml' || unidadeConteudo === 'L' ? 'L' : 'kg';
-  const porMedida = temMedida && emBase > 0 && isFinite(valor) && valor > 0 ? valor / emBase : null;
+  const porMedida = temMedida ? calcularPorMedida(valor, item.qty, medida, unidadeConteudo) : null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
@@ -383,7 +381,7 @@ function DialogComprado({ item, mercados, onFechar, onConfirmar }: {
               <input
                 id="conteudo-item"
                 className="input flex-1"
-                placeholder="Ex.: 900"
+                placeholder="Ex.: 900 ou 30"
                 value={conteudo}
                 onChange={(e) => setConteudo(e.target.value)}
                 inputMode="decimal"
@@ -397,9 +395,10 @@ function DialogComprado({ item, mercados, onFechar, onConfirmar }: {
                 {CONTENT_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
               </select>
             </div>
-            {porMedida != null && (
+            {porMedida && (
               <p className="mt-1.5 text-xs text-emerald-700 bg-emerald-50 rounded-lg px-2.5 py-1.5">
-                Dá <strong>{formatarPreco(porMedida)} por {base}</strong> — é assim que a comparação fica justa.
+                Dá <strong>{formatarPreco(porMedida.valor)} por {NOME_DA_BASE[porMedida.base]}</strong>
+                {' '}— é assim que a comparação fica justa.
               </p>
             )}
           </div>

@@ -3,10 +3,48 @@
 // no mercado Z", e daí sai tudo: melhor preço por produto, variação e quanto a lista
 // atual sairia em cada mercado.
 
-import type { Item, Price } from './types';
+import type { ContentUnit, Item, Price } from './types';
 
-/** Base de comparação: tudo que é volume vira litro, tudo que é peso vira quilo. */
-export type BaseMedida = 'L' | 'kg';
+/**
+ * Base de comparação: volume vira litro, peso vira quilo, e o que vem contado fica em
+ * unidade — 30 ovos por R$ 20,00 é R$ 0,67 o ovo, o único jeito de comparar com a
+ * bandeja de 12.
+ */
+export type BaseMedida = 'L' | 'kg' | 'un';
+
+/** Em que base cada unidade de conteúdo cai. */
+export function baseDaUnidade(unidade: ContentUnit): BaseMedida {
+  if (unidade === 'ml' || unidade === 'L') return 'L';
+  if (unidade === 'g' || unidade === 'kg') return 'kg';
+  return 'un';
+}
+
+/** Por quanto dividir o conteúdo para chegar na base (ml e g vêm em milésimos). */
+function fatorDaUnidade(unidade: ContentUnit): number {
+  return unidade === 'ml' || unidade === 'g' ? 1000 : 1;
+}
+
+/** Nome por extenso da base, para as frases da tela ("dá R$ 0,67 por unidade"). */
+export const NOME_DA_BASE: Record<BaseMedida, string> = {
+  L: 'litro',
+  kg: 'quilo',
+  un: 'unidade',
+};
+
+/**
+ * Preço por litro/quilo/unidade a partir dos campos crus do formulário. Fica aqui, e
+ * não dentro de cada tela, porque os dois formulários que registram preço mostram a
+ * mesma prévia — e uma conta dessas duplicada é uma conta que diverge com o tempo.
+ */
+export function calcularPorMedida(
+  preco: number, quantidade: number, conteudo: number, unidade: ContentUnit,
+): { valor: number; base: BaseMedida } | null {
+  if (!(preco > 0) || !(conteudo > 0)) return null;
+  const embalagens = quantidade > 0 ? quantidade : 1;
+  const total = (conteudo / fatorDaUnidade(unidade)) * embalagens;
+  if (!(total > 0)) return null;
+  return { valor: preco / total, base: baseDaUnidade(unidade) };
+}
 
 /**
  * Quanto o registro traz no total, na base de comparação — conteúdo da embalagem vezes
@@ -18,21 +56,16 @@ export type BaseMedida = 'L' | 'kg';
 export function medidaTotal(price: Price): { valor: number; base: BaseMedida } | null {
   if (!price.content || price.content <= 0 || !price.content_unit) return null;
   const embalagens = price.qty > 0 ? price.qty : 1;
-  const porEmbalagem = price.content;
-  switch (price.content_unit) {
-    case 'ml': return { valor: (porEmbalagem / 1000) * embalagens, base: 'L' };
-    case 'L': return { valor: porEmbalagem * embalagens, base: 'L' };
-    case 'g': return { valor: (porEmbalagem / 1000) * embalagens, base: 'kg' };
-    case 'kg': return { valor: porEmbalagem * embalagens, base: 'kg' };
-    default: return null;
-  }
+  return {
+    valor: (price.content / fatorDaUnidade(price.content_unit)) * embalagens,
+    base: baseDaUnidade(price.content_unit),
+  };
 }
 
-/** Preço por litro/quilo de um registro, ou null se o conteúdo não foi informado. */
+/** Preço por litro/quilo/unidade de um registro, ou null se o conteúdo não foi informado. */
 export function precoPorMedida(price: Price): { valor: number; base: BaseMedida } | null {
-  const medida = medidaTotal(price);
-  if (!medida || medida.valor <= 0) return null;
-  return { valor: price.price / medida.valor, base: medida.base };
+  if (!price.content || price.content <= 0 || !price.content_unit) return null;
+  return calcularPorMedida(price.price, price.qty, price.content, price.content_unit);
 }
 
 // Mesma normalização do Worker: "Leite Ninho 400g" e "leite ninho 400G" são o mesmo
@@ -128,8 +161,8 @@ export function resumirProdutos(prices: Price[]): ProductSummary[] {
       });
     });
 
-    // Comparar por litro/quilo só é honesto se todo mundo informou o conteúdo na mesma
-    // base — não dá para pôr "R$/L" e "R$/kg" na mesma fila.
+    // Comparar por medida só é honesto se todo mundo informou o conteúdo na mesma base —
+    // não dá para pôr "R$/L", "R$/kg" e "R$/un" na mesma fila.
     const bases = new Set(stores.map((s) => s.measureBase));
     const porMedida = stores.every((s) => s.perMeasure != null) && bases.size === 1;
     const base = porMedida ? (stores[0].measureBase as BaseMedida) : null;

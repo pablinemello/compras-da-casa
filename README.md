@@ -35,9 +35,10 @@ informando o valor na hora de marcar o item como comprado. Mostra o melhor merca
 produto, se o preço subiu ou caiu desde o último registro e quanto a lista de hoje
 sairia em cada mercado.
 
-Ao registrar um preço dá para informar o **conteúdo da embalagem** (900 ml, 1 kg, 500 g).
-Com ele, a comparação passa a ser **por litro ou por quilo** — é o que revela que 900 ml
-por R$ 10,00 sai mais caro que 1 L por R$ 10,50. O campo é opcional: sem ele, a comparação
+Ao registrar um preço dá para informar o **conteúdo da embalagem** (900 ml, 1 kg, 500 g,
+30 un). Com ele, a comparação passa a ser **por litro, quilo ou unidade** — é o que revela
+que 900 ml por R$ 10,00 sai mais caro que 1 L por R$ 10,50, e que a caixa de 30 ovos por
+R$ 20,00 (R$ 0,67 cada) ganha da bandeja de 12 por R$ 9,00 (R$ 0,75 cada). O campo é opcional: sem ele, a comparação
 segue pelo preço da embalagem, e a tela avisa quando falta o conteúdo em algum mercado.
 Para comparar tamanhos diferentes do mesmo produto, escreva o produto **sem o tamanho no
 nome** e informe o conteúdo no campo.

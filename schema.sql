@@ -70,7 +70,7 @@ CREATE TABLE IF NOT EXISTS prices (
   qty REAL NOT NULL DEFAULT 1,                -- quantas embalagens
   unit TEXT NOT NULL DEFAULT 'un',
   content REAL,                               -- quanto vem na embalagem (900, 1, 500...)
-  content_unit TEXT,                          -- ml | L | g | kg — permite o preço por litro/quilo
+  content_unit TEXT,                          -- ml | L | g | kg | un — dá o preço por litro/quilo/unidade
   created_by TEXT,
   created_at INTEGER NOT NULL
 );

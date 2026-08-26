@@ -8,7 +8,8 @@ import { ptBR } from 'date-fns/locale';
 import { ArrowDown, ArrowUp, ChevronDown, Loader2, Plus, Store, Tag, Trash2, TrendingDown, X } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import {
-  compararMercados, formatarPreco, mercadosConhecidos, produtosConhecidos, resumirProdutos,
+  calcularPorMedida, compararMercados, formatarPreco, mercadosConhecidos, NOME_DA_BASE,
+  produtosConhecidos, resumirProdutos,
 } from '@/lib/precos';
 import { CONTENT_UNITS, UNITS, type ContentUnit, type HouseState } from '@/lib/types';
 
@@ -238,7 +239,8 @@ export default function Precos({ state, recarregar, onErro }: Props) {
                         )}
                         {!produto.porMedida && produto.stores.some((s) => s.perMeasure != null) && (
                           <p className="mt-2 text-[11px] text-amber-700 bg-amber-50 rounded-lg px-2 py-1.5 leading-snug">
-                            Comparação pelo preço da embalagem: falta informar o conteúdo (ml/g) em algum mercado.
+                            Comparação pelo preço da embalagem: falta informar o conteúdo (ml, g ou un)
+                            em algum mercado.
                           </p>
                         )}
                       </div>
@@ -320,12 +322,8 @@ function DialogPreco({ mercados, produtos, onFechar, onSalvar }: {
   const temConteudo = isFinite(conteudo) && conteudo > 0;
   const valido = product.trim() && store.trim() && isFinite(valor) && valor > 0;
 
-  // Prévia do preço por litro/quilo, para a conta aparecer antes de salvar.
-  const emBase = temConteudo
-    ? (contentUnit === 'ml' || contentUnit === 'g' ? conteudo / 1000 : conteudo) * quantidade
-    : 0;
-  const base = contentUnit === 'ml' || contentUnit === 'L' ? 'L' : 'kg';
-  const porMedida = temConteudo && emBase > 0 && isFinite(valor) && valor > 0 ? valor / emBase : null;
+  // Prévia do preço por medida, para a conta aparecer antes de salvar.
+  const porMedida = temConteudo ? calcularPorMedida(valor, quantidade, conteudo, contentUnit) : null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
@@ -415,7 +413,7 @@ function DialogPreco({ mercados, produtos, onFechar, onSalvar }: {
               <input
                 id="preco-conteudo"
                 className="input flex-1"
-                placeholder="Ex.: 900"
+                placeholder="Ex.: 900 ou 30"
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
                 inputMode="decimal"
@@ -430,15 +428,19 @@ function DialogPreco({ mercados, produtos, onFechar, onSalvar }: {
               </select>
             </div>
             <p className="mt-1 text-[11px] text-zinc-400">
-              Informe e o app compara por litro/quilo — é o que revela que 900 ml por R$ 10,00
-              sai mais caro que 1 L por R$ 10,50.
+              Informe e o app compara por litro, quilo ou unidade — é o que revela que 900 ml
+              por R$ 10,00 sai mais caro que 1 L por R$ 10,50, ou o preço do ovo numa caixa de 30.
             </p>
           </div>
 
-          {(porMedida != null || (isFinite(valor) && valor > 0 && quantidade !== 1)) && (
+          {(porMedida || (isFinite(valor) && valor > 0 && quantidade !== 1)) && (
             <p className="text-xs text-zinc-600 bg-zinc-50 rounded-lg px-3 py-2 leading-relaxed">
               {quantidade !== 1 && <>Sai a <strong>{formatarPreco(valor / quantidade)}</strong> por {unit}.<br /></>}
-              {porMedida != null && <>Dá <strong className="text-emerald-700">{formatarPreco(porMedida)} por {base}</strong>.</>}
+              {porMedida && (
+                <>Dá <strong className="text-emerald-700">
+                  {formatarPreco(porMedida.valor)} por {NOME_DA_BASE[porMedida.base]}
+                </strong>.</>
+              )}
             </p>
           )}
         </div>

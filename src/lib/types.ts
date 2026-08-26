@@ -106,9 +106,10 @@ export const REPEAT_LABELS: Record<RepeatKind, string> = {
 // Unidades comuns de supermercado — usadas nos selects de item e de preço.
 export const UNITS = ['un', 'kg', 'g', 'L', 'ml', 'pct', 'cx', 'dz'];
 
-// Unidades de conteúdo da embalagem: as que viram litro ou quilo na comparação.
-export type ContentUnit = 'ml' | 'L' | 'g' | 'kg';
-export const CONTENT_UNITS: ContentUnit[] = ['ml', 'L', 'g', 'kg'];
+// Unidades de conteúdo da embalagem: viram litro, quilo ou unidade na comparação.
+// "un" cobre o que vem contado em vez de pesado — 30 ovos, 20 sacos, 12 rolos.
+export type ContentUnit = 'ml' | 'L' | 'g' | 'kg' | 'un';
+export const CONTENT_UNITS: ContentUnit[] = ['ml', 'L', 'g', 'kg', 'un'];
 
 export const CATEGORIES = [
   'Hortifruti',
